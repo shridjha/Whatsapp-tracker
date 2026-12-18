@@ -1,0 +1,19 @@
+{% if errors %}
+<div class="errors" role="alert">
+  <p>Nothing was saved:</p>
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+<label for="spent_on">Date</label>
+<input id="spent_on" name="spent_on" type="date" value="{{ values.spent_on }}" min="2000-01-01" max="{{ today }}" required>
+<label for="label">What</label>
+<input id="label" name="label" type="text" value="{{ values.label }}" maxlength="100" placeholder="Chai" required>
+<label for="amount">Amount (₹)</label>
+<input id="amount" name="amount" type="text" inputmode="decimal" value="{{ values.amount }}" placeholder="20" required>
+<label for="category_id">Category</label>
+<select id="category_id" name="category_id" required>
+  <option value="">Choose…</option>
+  {% for c in categories %}
+  <option value="{{ c.id }}" {% if values.category_id == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+  {% endfor %}
+</select>

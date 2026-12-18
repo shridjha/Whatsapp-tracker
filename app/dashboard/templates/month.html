@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Expenses{% endblock %}
+{% block main %}
+{% include "_months.html" %}
+
+<section class="summary">
+  <p class="big">{{ total | inr }} spent{% if current %} so far{% endif %}</p>
+  <p>{{ change }}</p>
+  <p class="muted">{{ average | inr }} a day on average</p>
+</section>
+
+{% if not total %}
+<p>Nothing logged in {{ title }} yet. Send the bot something like "chai 20".</p>
+{% else %}
+<h2>By category</h2>
+<ul class="bars">
+{% for t, share, width in categories %}
+  <li>
+    <span class="name">{{ t.name }}</span>
+    <span class="num">{{ t.paise | inr }} <span class="muted">{{ share }}%</span></span>
+    <span class="track" aria-hidden="true"><span class="fill" style="width: {{ width }}%"></span></span>
+  </li>
+{% endfor %}
+</ul>
+
+<h2>By day</h2>
+<ol class="columns" role="img" aria-label="Spending by day in {{ title }}; the list below has the amounts">
+{% for d, paise, height in columns %}
+  <li title="{{ d.strftime('%-d %b') }}: {{ paise | inr }}" style="height: {{ height }}%"></li>
+{% endfor %}
+</ol>
+<div class="axis" aria-hidden="true">
+{% for d, paise, height in columns %}<span>{% if d.day in (1, 8, 15, 22, 29) %}{{ d.day }}{% endif %}</span>{% endfor %}
+</div>
+<details>
+  <summary>Amounts by day</summary>
+  <table>
+    <thead><tr><th>Day</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+    {% for d, paise, height in columns if paise %}
+      <tr><td>{{ d.strftime("%-d %b") }}</td><td class="num">{{ paise | inr }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+
+<h2>Recent</h2>
+<table>
+  <thead><tr><th>Date</th><th>What</th><th class="num">Amount</th><th>Category</th></tr></thead>
+  <tbody>
+  {% for e in recent %}
+    <tr><td>{{ e.spent_on.strftime("%-d %b") }}</td><td>{{ e.label }}</td><td class="num">{{ e.amount_paise | inr }}</td><td>{{ e.category }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p><a class="tap" href="/entries?month={{ month }}">All entries ›</a></p>
+{% endif %}
+{% endblock %}

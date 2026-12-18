@@ -1,0 +1,5 @@
+<nav class="months" aria-label="Months">
+  <a href="{{ base }}month={{ prev_month }}">‹ Previous</a>
+  <h1>{{ title }}</h1>
+  {% if next_month %}<a href="{{ base }}month={{ next_month }}">Next ›</a>{% else %}<span></span>{% endif %}
+</nav>

@@ -1,0 +1,343 @@
+"""Dashboard pages. Login is the one-time link from the bot; the session is a signed 30-day cookie."""
+from datetime import date, timedelta
+from pathlib import Path
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
+from app.config import env
+from app.core import repo, rules
+
+router = APIRouter()
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+templates.env.filters["inr"] = rules.format_inr
+
+COOKIE = "session"
+MAX_AGE = 30 * 24 * 3600  # seconds
+EXPIRED = "This link has expired or was already used. Ask the bot anything on WhatsApp for a new link."
+ASK = "Ask the bot anything on WhatsApp to get a login link."
+
+
+def _signer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(env("SESSION_SECRET"), salt="dashboard-session")
+
+
+def current_user_id(request: Request) -> int | None:
+    """The logged-in user's id from the session cookie; None if missing, forged or older than 30 days."""
+    value = request.cookies.get(COOKIE)
+    if not value:
+        return None
+    try:
+        return int(_signer().loads(value, max_age=MAX_AGE))
+    except (BadSignature, ValueError, TypeError):
+        return None
+
+
+def render(request: Request, name: str, status: int = 200, **context) -> Response:
+    response = templates.TemplateResponse(request, name, context, status_code=status)
+    response.headers["Cache-Control"] = "no-store"  # spending data must not sit in shared caches
+    response.headers["Referrer-Policy"] = "same-origin"
+    return response
+
+
+def ask_for_link(request: Request) -> Response:
+    return render(request, "message.html", 401, message=ASK)
+
+
+@router.get("/login")
+def login(request: Request) -> Response:
+    token = request.query_params.get("t", "")
+    user_id = repo.redeem_login_token(token) if token else None
+    if user_id is None:
+        return render(request, "message.html", 400, message=EXPIRED)
+    response = RedirectResponse("/", status_code=303)
+    response.set_cookie(
+        COOKIE, _signer().dumps(user_id), max_age=MAX_AGE, path="/",
+        httponly=True, samesite="lax", secure=env("BASE_URL").startswith("https://"),
+    )
+    return response
+
+
+@router.post("/logout")
+def logout() -> Response:
+    response = RedirectResponse("/", status_code=303)
+    response.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax")
+    return response
+
+
+def pick_month(value: str | None, today: date) -> str:
+    """The ?month= value if it is a real month from 2000 up to this one, else this month."""
+    current = f"{today:%Y-%m}"
+    try:
+        if value and rules.month_range(value)[0].year >= 2000 and value <= current:
+            return value
+    except ValueError:
+        pass
+    return current
+
+
+def _percent(part: int, whole: int) -> int:
+    return (part * 200 // whole + 1) // 2  # rounded half up
+
+
+def _bar(value: int, largest: int) -> float:
+    """Bar length in % of the largest; a tiny non-zero amount still shows (2%)."""
+    if not value:
+        return 0.0
+    return max(round(value * 100 / largest, 1), 2.0)
+
+
+def month_nav(month: str, today: date, base: str) -> dict:
+    """Title and ‹ Previous / Next › links; `base` is the link start, like "/?" or "/entries?"."""
+    first, last = rules.month_range(month)
+    current = month == f"{today:%Y-%m}"
+    return {
+        "month": month, "title": f"{first:%B %Y}", "current": current, "base": base,
+        "prev_month": f"{first - timedelta(days=1):%Y-%m}",
+        "next_month": None if current else f"{last + timedelta(days=1):%Y-%m}",
+    }
+
+
+def month_view(user_id: int, month: str, today: date) -> dict:
+    first, last = rules.month_range(month)
+    current = month == f"{today:%Y-%m}"
+    summary = repo.month_summary(user_id, month)
+
+    # Compare with the same days of last month while this month is still running.
+    prev_first, prev_last = rules.month_range(f"{first - timedelta(days=1):%Y-%m}")
+    prev_end = min(prev_first + timedelta(days=today.day - 1), prev_last) if current else prev_last
+    label = f"{prev_first:%B}" if prev_end == prev_last else f"1–{prev_end.day} {prev_first:%B}"
+    prev_total = repo.spend_total(user_id, prev_first, prev_end)
+    delta = summary.total - prev_total
+    if prev_total == 0:
+        change = f"Nothing logged in {label} to compare"
+    elif delta == 0:
+        change = f"Same as {label}"
+    else:
+        sign = "+" if delta > 0 else "−"
+        change = f"{'▲' if delta > 0 else '▼'} {rules.format_inr(abs(delta))} ({sign}{_percent(abs(delta), prev_total)}%) vs {label}"
+
+    days = today.day if current else last.day
+    top_category = max((t.paise for t in summary.categories), default=0)
+    top_day = max((paise for _, paise in summary.days), default=0)
+    return {
+        **month_nav(month, today, "/?"),
+        "total": summary.total,
+        "change": change,
+        "average": (summary.total + 50 * days) // (100 * days) * 100,  # whole rupees
+        # (total, share %, bar width % of the largest)
+        "categories": [(t, _percent(t.paise, summary.total), _bar(t.paise, top_category)) for t in summary.categories],
+        "columns": [(d, paise, _bar(paise, top_day)) for d, paise in summary.days],
+        "spent_days": [(d, paise) for d, paise in summary.days if paise],
+        "recent": repo.list_expenses(user_id, month)[:10],
+    }
+
+
+@router.get("/")
+def month(request: Request, month: str | None = None) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    today = rules.today_ist()
+    view = month_view(user_id, pick_month(month, today), today)
+    return render(request, "month.html", logged_in=True, page="month", **view)
+
+
+# --- entries ---
+# shortcut: no CSRF tokens on forms; SameSite=Lax stops other sites posting them. Add tokens before other users join.
+
+SOURCES = {"text": "WhatsApp", "voice": "Voice", "dashboard": "Dashboard"}
+
+
+def not_found(request: Request, what: str = "entry") -> Response:
+    return render(request, "message.html", 404, message=f"That {what} doesn't exist or was deleted.", logged_in=True)
+
+
+def _rupees(paise: int) -> str:
+    """Amount as typed in a form: 2000 → "20", 125050 → "1250.50"."""
+    rupees, rest = divmod(paise, 100)
+    return f"{rupees}.{rest:02d}" if rest else str(rupees)
+
+
+def _parse_entry(user_id: int, values: dict, today: date) -> tuple[dict, list[str]]:
+    """Form values → fields for core, plus what is wrong in plain words."""
+    fields, errors = {}, []
+    try:
+        fields["amount_paise"] = rules.to_paise(values["amount"])
+    except (ValueError, TypeError):
+        errors.append("Amount must be a number above 0 and at most ₹10,00,000, like 250 or 1,250.50.")
+    fields["label"] = values["label"].strip()
+    if not 0 < len(fields["label"]) <= repo.MAX_LABEL:
+        errors.append(f"What was it? Write 1 to {repo.MAX_LABEL} characters.")
+    try:
+        fields["spent_on"] = date.fromisoformat(values["spent_on"])
+        if not date(2000, 1, 1) <= fields["spent_on"] <= today:
+            raise ValueError
+    except ValueError:
+        errors.append("Pick a date from 2000 up to today.")
+    try:
+        fields["category_id"] = int(values["category_id"])
+        if fields["category_id"] not in {c.id for c in repo.list_categories(user_id)}:
+            raise ValueError
+    except ValueError:
+        errors.append("Pick a category from your list.")
+    return fields, errors
+
+
+def _entries_page(request: Request, user_id: int, month: str | None, category: str | None,
+                  values: dict | None = None, errors: list[str] | None = None) -> Response:
+    today = rules.today_ist()
+    month = pick_month(month, today)
+    categories = repo.list_categories(user_id)
+    category_id = int(category) if category and category.isdigit() else None
+    if category_id not in {c.id for c in categories}:
+        category_id = None
+    entries = repo.list_expenses(user_id, month, category_id)
+    base = f"/entries?category={category_id}&" if category_id else "/entries?"
+    return render(
+        request, "entries.html", 400 if errors else 200, logged_in=True, page="entries",
+        **month_nav(month, today, base), categories=categories, category_id=category_id,
+        entries=entries, total=sum(e.amount_paise for e in entries), sources=SOURCES,
+        values=values or {"spent_on": today.isoformat(), "label": "", "amount": "", "category_id": ""},
+        errors=errors or [], today=today.isoformat(),
+    )
+
+
+@router.get("/entries")
+def entries(request: Request, month: str | None = None, category: str | None = None) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    return _entries_page(request, user_id, month, category)
+
+
+@router.post("/entries")
+def add_entry(request: Request, spent_on: str = Form(""), label: str = Form(""),
+              amount: str = Form(""), category_id: str = Form("")) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    values = {"spent_on": spent_on, "label": label, "amount": amount, "category_id": category_id}
+    fields, errors = _parse_entry(user_id, values, rules.today_ist())
+    if errors:
+        return _entries_page(request, user_id, None, None, values, errors)
+    repo.add_expenses(user_id, [repo.NewExpense(source="dashboard", **fields)])
+    return RedirectResponse(f"/entries?month={fields['spent_on']:%Y-%m}", status_code=303)
+
+
+def _edit_page(request: Request, user_id: int, expense: repo.Expense, values: dict | None = None,
+               errors: list[str] | None = None) -> Response:
+    values = values or {"spent_on": expense.spent_on.isoformat(), "label": expense.label,
+                        "amount": _rupees(expense.amount_paise), "category_id": str(expense.category_id)}
+    return render(
+        request, "entry_edit.html", 400 if errors else 200, logged_in=True, page="entries",
+        expense=expense, values=values, errors=errors or [], categories=repo.list_categories(user_id),
+        sources=SOURCES, today=rules.today_ist().isoformat(),
+    )
+
+
+@router.get("/entries/{expense_id}")
+def edit_entry_page(request: Request, expense_id: int) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    try:
+        return _edit_page(request, user_id, repo.get_expense(user_id, expense_id))
+    except repo.NotFound:
+        return not_found(request)
+
+
+@router.post("/entries/{expense_id}")
+def edit_entry(request: Request, expense_id: int, spent_on: str = Form(""), label: str = Form(""),
+               amount: str = Form(""), category_id: str = Form("")) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    try:
+        expense = repo.get_expense(user_id, expense_id)
+        values = {"spent_on": spent_on, "label": label, "amount": amount, "category_id": category_id}
+        fields, errors = _parse_entry(user_id, values, rules.today_ist())
+        if errors:
+            return _edit_page(request, user_id, expense, values, errors)
+        repo.update_expense(user_id, expense_id, **fields)
+    except repo.NotFound:
+        return not_found(request)
+    return RedirectResponse(f"/entries?month={fields['spent_on']:%Y-%m}", status_code=303)
+
+
+@router.post("/entries/{expense_id}/delete")
+def delete_entry(request: Request, expense_id: int) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    try:
+        expense = repo.get_expense(user_id, expense_id)
+        repo.delete_expense(user_id, expense_id)
+    except repo.NotFound:
+        return not_found(request)
+    return RedirectResponse(f"/entries?month={expense.spent_on:%Y-%m}", status_code=303)
+
+
+# --- categories ---
+
+
+def _categories_page(request: Request, user_id: int, error: str | None = None, typed: str = "",
+                     error_for: int | None = None) -> Response:
+    """`error_for` is the category whose form the error belongs to; None means the add form."""
+    today = rules.today_ist()
+    spent = {t.category_id: t.paise for t in repo.month_summary(user_id, f"{today:%Y-%m}").categories}
+    return render(
+        request, "categories.html", 400 if error else 200, logged_in=True, page="categories",
+        categories=repo.list_categories(user_id), spent=spent, month_title=f"{today:%B}",
+        error=error, typed=typed, error_for=error_for, max_name=repo.MAX_NAME,
+    )
+
+
+@router.get("/categories")
+def categories(request: Request) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    return _categories_page(request, user_id)
+
+
+@router.post("/categories")
+def add_category(request: Request, name: str = Form("")) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    try:
+        repo.add_category(user_id, name)
+    except ValueError as e:
+        return _categories_page(request, user_id, str(e), name)
+    return RedirectResponse("/categories", status_code=303)
+
+
+@router.post("/categories/{category_id}/rename")
+def rename_category(request: Request, category_id: int, name: str = Form("")) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    try:
+        repo.rename_category(user_id, category_id, name)
+    except repo.NotFound:
+        return not_found(request, "category")
+    except ValueError as e:
+        return _categories_page(request, user_id, str(e), name, category_id)
+    return RedirectResponse("/categories", status_code=303)
+
+
+@router.post("/categories/{category_id}/delete")
+def delete_category(request: Request, category_id: int) -> Response:
+    user_id = current_user_id(request)
+    if user_id is None:
+        return ask_for_link(request)
+    try:
+        repo.delete_category(user_id, category_id)
+    except repo.NotFound:
+        return not_found(request, "category")
+    except ValueError as e:  # Other
+        return _categories_page(request, user_id, str(e), error_for=category_id)
+    return RedirectResponse("/categories", status_code=303)

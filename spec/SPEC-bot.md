@@ -1,11 +1,11 @@
 # Spec: bot — V1
 
-Status: proposed (revised 18 Dec: chat corrections, one reply per question, no budget alerts)
+Status: proposed (revised 18 Dec: chat corrections, one reply per question, no budget alerts; chart image moved to after V1)
 Module of [capability-map.md](capability-map.md). Depends on [core](SPEC-core.md).
 
 ## Objective
 
-Make logging an expense on WhatsApp take a few seconds. You send text or a voice note in English, Hindi or Hinglish. The bot logs every expense in it to one of your own categories and replies with exactly what it logged. You fix mistakes by replying in the chat. Any question gets one reply with a short answer, a chart image and the dashboard link.
+Make logging an expense on WhatsApp take a few seconds. You send text or a voice note in English, Hindi or Hinglish. The bot logs every expense in it to one of your own categories and replies with exactly what it logged. You fix mistakes by replying in the chat. Any question gets one text reply with a short answer, the month's top categories and the dashboard link.
 
 Covers PRD: user stories 1, 2, 3, 5, 6 (5 and 6 merged into one reply); F1–F4, F6, F7, F11, F12; Speed, Reliability and Privacy requirements. Adds chat corrections (owner decision, 18 Dec). Drops F5 budgets for V1.
 
@@ -77,16 +77,19 @@ Validation of the response (it is untrusted input):
 
 ### Questions (F6, F7, stories 5–6)
 
-Any question (`intent = query`, or an overview keyword) gets **one** WhatsApp image message:
-- Image: matplotlib horizontal bar chart of category totals for the month the question is about (`last_month` → last month, anything else → this month), sorted high to low.
-- Caption:
-  ```
-  Food this month: ₹3,240                      ← the answer, from spend_total
-  December so far: ₹12,340
-  Dashboard (works once, 15 min): {BASE_URL}/login?t=…
-  ```
-  An overview keyword has no first line.
-- That month has no expenses → a text message with the answer line ("Nothing logged this month yet.") and the dashboard link, no image.
+Any question (`intent = query`, or an overview keyword) gets **one** WhatsApp text reply (owner decision 18 Dec: no chart image in V1, see the capability map's Deferred list):
+
+```
+Food this week: ₹1,240                                    ← the answer, from spend_total
+December so far: ₹12,340                                  ← the month the question is about
+Top: Rent ₹5,000 · Food ₹3,240 · Transport ₹2,100         ← up to 3 categories, biggest first
+Dashboard (works once, 15 min): {BASE_URL}/login?t=…
+```
+
+- The month is last month for `last_month`, otherwise this month. A past month says "November total:" instead of "so far".
+- The answer line is left out for an overview keyword, and when it would only repeat the month line (all categories, `this_month`).
+- Answer wording: "Today: ₹320", "Yesterday: …", "This week: …", "Last month: …"; with a category: "Food today: …", "Transport this week: …". `this_week` starts on Monday.
+- A month with no expenses: "Nothing logged in December yet." instead of the month and Top lines.
 - Every question creates a new login token with `create_login_token`.
 
 ### Help
@@ -94,6 +97,9 @@ Any question (`intent = query`, or an overview keyword) gets **one** WhatsApp im
 `help` / `hi` / `hello` / Gemini `unknown`: short text with 3 examples (English text, Hinglish, voice note), how to fix a mistake by replying, and "ask anything, like: food pe kitna gaya?".
 
 ### Failures (Reliability)
+
+Gemini waits at most 20 s with no library retries. If the main model is busy (5xx), rate-limited (429), gone (404) or too slow, one try on `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`); then the failure below.
+
 
 Any exception while handling a message (Gemini, DB, WhatsApp) → log it without message text or tokens, and try to send "Something went wrong, please try again." The dedupe row stays, so a redelivery of the same message is not processed twice.
 
@@ -110,8 +116,8 @@ Fake Gemini and fake WhatsApp from `conftest.py`.
 - Correction without reply changes the latest batch; with two candidates and no index → "Which one" and nothing changes.
 - Correction with `delete: true` soft-deletes; correction to a category that does not exist changes nothing.
 - Correction cannot reach another user's expense, even with that user's reply id in `context.id`.
-- Question "food pe kitna gaya" (fake returns query Food, this_month) → one image whose caption has the Food total, the month total and a link whose token redeems once. (Stories 5, 6)
-- `spending` keyword → image without an answer line; empty month → text with the link, no image.
+- Question "food pe kitna gaya" (fake returns query Food, this_month) → one text reply with the Food total, the month total, the Top line and a link whose token redeems once. (Stories 5, 6)
+- `spending` keyword → no Gemini call, no answer line; `last_month` → last month's total and Top; empty month → "Nothing logged…" and the link.
 - Image message → "text and voice only" reply. Gemini raising → "try again" reply.
 - Gemini returns amount "0", future date, broken JSON → handled as specified above.
 

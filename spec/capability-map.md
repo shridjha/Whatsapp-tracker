@@ -3,13 +3,13 @@
 Status: approved (18 Dec 2026), revised the same day after the intent interview
 Source: PRD "WhatsApp Expense Tracker Bot", 17 Dec 2026. V1 = PRD phase 1 (owner only, multi-user data model), with three changes the owner confirmed:
 - Mistakes are fixed by replying in the chat (was a non-goal). The dashboard can still edit everything.
-- Any question gets one reply: a short answer, the month's chart image and the dashboard link. No separate `spending` / `dashboard` commands to remember.
+- Any question gets one text reply: a short answer, the month's total and top categories, and the dashboard link. No separate `spending` / `dashboard` commands to remember. (Chart image dropped from V1 the same day; see Deferred.)
 - Budgets and budget alerts move out of V1, to after the 30-day trial.
 
 | Module id | Responsibility | Depends on |
 |---|---|---|
 | `core` | Postgres schema and shared rules: users, categories, expenses, login tokens, allow-list, money and date helpers | — |
-| `bot` | WhatsApp webhook: capture by text and voice, categorize, confirm, corrections by chat reply, answers to questions (short answer + chart + dashboard link), `help` | `core` |
+| `bot` | WhatsApp webhook: capture by text and voice, categorize, confirm, corrections by chat reply, answers to questions (short answer + top categories + dashboard link), `help` | `core` |
 | `dashboard` | One-time-link login, month view, entries and category management | `core` |
 
 Build order: `core` → `bot` → `dashboard`.
@@ -27,11 +27,10 @@ The sections below apply to every module. Module specs only add to them.
 - Postgres (Supabase free tier), plain SQL with `psycopg` 3. No ORM.
 - Gemini via `google-genai`, one call per message for both transcription and understanding. Model name is config.
 - WhatsApp Cloud API (official Meta API) over `httpx`.
-- Dashboard: Jinja2 templates rendered on the server, Chart.js from a CDN. No frontend build.
-- Chart image for WhatsApp: matplotlib PNG.
+- Dashboard: Jinja2 templates rendered on the server; charts are plain HTML and CSS. No frontend build, no scripts.
 
 Dependencies (the complete list; adding one needs approval):
-`fastapi`, `uvicorn`, `psycopg[binary]`, `jinja2`, `python-multipart`, `itsdangerous`, `httpx`, `google-genai`, `matplotlib`, `pytest`.
+`fastapi`, `uvicorn`, `psycopg[binary]`, `jinja2`, `python-multipart`, `itsdangerous`, `httpx`, `google-genai`, `pytest`.
 
 ## Configuration (environment variables)
 
@@ -43,9 +42,10 @@ Dependencies (the complete list; adding one needs approval):
 | `WHATSAPP_APP_SECRET` | bot | Webhook signature check |
 | `WHATSAPP_VERIFY_TOKEN` | bot | Webhook setup handshake |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | bot | Gemini access and model id |
+| `GEMINI_FALLBACK_MODEL` (optional) | bot | Tried once when the main model is busy, rate-limited, gone or slow; default `gemini-3.5-flash-lite` |
 | `BASE_URL` | bot | Public URL used in the login link |
 | `SESSION_SECRET` | dashboard | Signs the session cookie |
-| `TEST_DATABASE_URL` | tests | Test-only Supabase project; wiped by every test run |
+| `TEST_DATABASE_URL` | tests | Test-only database (local Postgres); wiped by every test run |
 
 `.env` is git-ignored. Missing variables fail at startup with a clear message.
 
@@ -57,7 +57,7 @@ set -a && . ./.env && set +a && .venv/bin/pytest -q
 set -a && . ./.env && set +a && .venv/bin/uvicorn app.main:app --reload
 ```
 
-`.env` (git-ignored, copied from `.env.example`) holds the variables above plus `TEST_DATABASE_URL`.
+`.env` (git-ignored, copied from `.env.example`) holds the variables above plus `TEST_DATABASE_URL` (local Postgres, see Testing Strategy).
 Schema: paste `app/core/schema.sql` into the Supabase SQL editor (it is idempotent: `create ... if not exists`). Tests apply it themselves.
 
 ## Project Structure
@@ -71,10 +71,9 @@ app/
   core/repo.py       every query; each takes user_id first
   core/rules.py      paise conversion, IST today/month, default categories
   bot/webhook.py     routes: verify, receive
-  bot/whatsapp.py    send text, send image, download media
+  bot/whatsapp.py    send text, download media
   bot/gemini.py      prompt + call + validate JSON
   bot/handle.py      message → action → reply
-  bot/chart.py       month chart PNG
   dashboard/routes.py
   dashboard/templates/*.html
 tests/
@@ -100,7 +99,8 @@ Comments say why, not what. A known limit is marked `# shortcut: <limit>, <when 
 
 ## Testing Strategy
 
-- pytest against a real Postgres: a **separate free Supabase project used only for tests** (`TEST_DATABASE_URL`, the Session pooler connection string, which works over IPv4). Each test runs on empty tables, so tests refuse to run if `TEST_DATABASE_URL` equals `DATABASE_URL`.
+- pytest against a real Postgres: **Postgres 16 on the Mac** (`brew install postgresql@16`, `brew services start postgresql@16`, `createdb expense_test`; `TEST_DATABASE_URL=postgresql://localhost/expense_test`). Full suite runs in about a second. Each test runs on empty tables, so tests refuse to run if `TEST_DATABASE_URL` equals `DATABASE_URL`.
+- Before going live, run the suite once against a Supabase test project too, since production is Supabase (pooler, RLS). Its string is kept commented in `.env`.
 - Gemini and WhatsApp are replaced by fakes in `conftest.py`: the Gemini fake returns canned JSON, the WhatsApp fake records what was sent. No network in tests.
 - Test what can lose or leak data or money: user scoping, paise math, IST dates, dedupe, which entry a correction changes, token single-use.
 - Accuracy targets (95% amounts, 85% categories) are measured on a hand-collected set of 30+ real messages before launch, with a script run by hand, not in CI.
@@ -116,6 +116,7 @@ Comments say why, not what. A known limit is marked `# shortcut: <limit>, <when 
 - Other currencies; bank/UPI/SMS import; splitting; income and net worth — PRD non-goals.
 - "Best guess, you correct it" flow — PRD phase 1.5.
 - Public sign-up, onboarding, data export and deletion, paid Gemini tier — PRD phase 2.
+- Chart image in WhatsApp answers (matplotlib PNG, two-step media upload) — after V1 works end to end; the dashboard has the charts, and a text Top line covers the glance. Brings matplotlib back as a dependency.
 - Budgets and 80%/100% alerts (PRD F5, story 4), including the budget reset day question — after the 30-day trial, with limits based on real spending.
 - Native app; lint tooling.
 

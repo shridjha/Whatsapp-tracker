@@ -1,6 +1,6 @@
 # Spec: dashboard — V1
 
-Status: proposed (revised 18 Dec: budgets removed)
+Status: proposed (revised 18 Dec: budgets removed; charts in plain HTML/CSS)
 Module of [capability-map.md](capability-map.md). Depends on [core](SPEC-core.md).
 
 ## Objective
@@ -12,7 +12,8 @@ Covers PRD: user stories 6–8; F7–F10; Privacy requirements.
 ## Login and Session (F7)
 
 - `GET /login?t=<token>`: `redeem_login_token`. Success → set session cookie, redirect to `/`. Failure → page "This link has expired or was already used. Ask the bot anything on WhatsApp for a new link." (same message for every failure).
-- Session: Starlette `SessionMiddleware` signed with `SESSION_SECRET`, holding only `user_id`; `max_age` 30 days; cookie `HttpOnly`, `Secure` (off only in local dev), `SameSite=Lax`.
+- Session: a `session` cookie holding only `user_id`, signed with `itsdangerous` and `SESSION_SECRET` (read when needed, like every other setting), valid 30 days; `HttpOnly`, `SameSite=Lax`, `Secure` when `BASE_URL` is https. Pages send `Cache-Control: no-store`.
+- The access log shows `/login?t=…`, never the token.
 - Every page except `/login` and `/health` requires a session; without one → page "Ask the bot anything on WhatsApp to get a login link."
 - `POST /logout` clears the session.
 
@@ -22,11 +23,12 @@ All pages take `?month=YYYY-MM` (default: current IST month) and have previous/n
 
 ### `GET /` — Month view (F8, story 7)
 
-- Total spent; change vs last month (₹ and %; "—" when last month is 0); daily average (total ÷ days elapsed for the current month, ÷ days in month for past months).
-- Category breakdown: doughnut chart plus a table (category, amount, share %).
-- Daily trend: bar chart, one bar per day of the month.
+- Total spent; change vs last month (₹ and %; "Nothing logged in <last month> to compare" when it is 0; for the running month, against the same days of last month, e.g. "vs 1–18 November", so a half month isn't compared with a whole one); daily average in whole rupees (total ÷ days elapsed for the current month, ÷ days in month for past months).
+- `?month=` outside 2000 up to this month, or malformed, shows this month.
+- Category breakdown: ranked bars, largest first, each row with the category, amount and share % (decided 18 Dec: bars compare better than a doughnut).
+- Daily trend: bar chart, one bar per day of the month; the table under it (folded away) lists only days with spending.
 - Recent entries: latest 10 of that month, linking to the entries page.
-- Charts use Chart.js from a CDN; each chart also has the same numbers as a table, so the page works without JS and with screen readers.
+- Charts are plain HTML and CSS (no chart library, no scripts, nothing from a CDN); every number is also in text, so they work with screen readers.
 
 ### `GET /entries` — Entries (F9, story 8)
 

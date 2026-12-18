@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Entries · {{ title }} · Expenses{% endblock %}
+{% block main %}
+{% include "_months.html" %}
+
+<form method="get" action="/entries" class="filter">
+  <input type="hidden" name="month" value="{{ month }}">
+  <label for="category">Show</label>
+  <select id="category" name="category">
+    <option value="">All categories</option>
+    {% for c in categories %}
+    <option value="{{ c.id }}" {% if c.id == category_id %}selected{% endif %}>{{ c.name }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="secondary">Show</button>
+</form>
+
+<details class="add" {% if errors %}open{% endif %}>
+  <summary>+ Add an expense</summary>
+  <form method="post" action="/entries" class="entry">
+    {% include "_entry_fields.html" %}
+    <button type="submit">Add</button>
+  </form>
+</details>
+
+{% if entries %}
+<p class="muted">{{ entries|length }} entr{{ "y" if entries|length == 1 else "ies" }} · {{ total | inr }}</p>
+<ul class="entries">
+{% for e in entries %}
+  <li>
+    <span class="what">{{ e.label }}</span>
+    <span class="num">{{ e.amount_paise | inr }}</span>
+    <span class="muted">{{ e.spent_on.strftime("%-d %b") }} · {{ e.category }} · {{ sources[e.source] }}</span>
+    <a href="/entries/{{ e.id }}" aria-label="Edit {{ e.label }}, {{ e.spent_on.strftime('%-d %b') }}">Edit</a>
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Nothing logged in {{ title }}{% if category_id %} in this category{% endif %}.</p>
+{% endif %}
+{% endblock %}

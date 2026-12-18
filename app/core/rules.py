@@ -1,6 +1,6 @@
 import calendar
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
@@ -35,6 +35,11 @@ def month_start(d: date) -> date:
     return d.replace(day=1)
 
 
+def week_start(d: date) -> date:
+    """Monday of d's week."""
+    return d - timedelta(days=d.weekday())
+
+
 def month_range(month: str) -> tuple[date, date]:
     """'2026-02' → (1 Feb, 28 Feb), both inclusive."""
     if not re.fullmatch(r"\d{4}-\d{2}", month):
@@ -43,3 +48,17 @@ def month_range(month: str) -> tuple[date, date]:
     if not 1 <= mon <= 12:
         raise ValueError(f"no such month: {month!r}")
     return date(year, mon, 1), date(year, mon, calendar.monthrange(year, mon)[1])
+
+
+def format_inr(paise: int) -> str:
+    """12345600 → '₹1,23,456'; paise shown only when non-zero: 15050 → '₹150.50'."""
+    rupees, rest = divmod(paise, 100)
+    digits = str(rupees)
+    if len(digits) > 3:
+        head, tail = digits[:-3], digits[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        digits = ",".join([head, *groups, tail])
+    return f"₹{digits}" + (f".{rest:02d}" if rest else "")

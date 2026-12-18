@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Categories · Expenses{% endblock %}
+{% block main %}
+<h1>Categories</h1>
+<p class="muted">The bot sorts each expense into one of these. Amounts are for {{ month_title }}.</p>
+
+<form method="post" action="/categories" class="entry">
+  {% if error and error_for is none %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+  <label for="new-name">New category</label>
+  <input id="new-name" name="name" type="text" maxlength="{{ max_name }}" placeholder="Gym" required
+         value="{{ typed if error_for is none else '' }}">
+  <button type="submit">Add</button>
+</form>
+
+<ul class="categories">
+{% for c in categories %}
+  <li>
+    <span class="name">{{ c.name }}</span>
+    <span class="num">{{ spent.get(c.id, 0) | inr }}</span>
+    <details {% if error_for == c.id %}open{% endif %}>
+      <summary aria-label="{% if c.is_other %}Rename{% else %}Rename or delete{% endif %} {{ c.name }}">{% if c.is_other %}Rename{% else %}Rename or delete{% endif %}</summary>
+      {% if error_for == c.id %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="/categories/{{ c.id }}/rename" class="entry">
+        <label for="name-{{ c.id }}">New name</label>
+        <input id="name-{{ c.id }}" name="name" type="text" maxlength="{{ max_name }}" required
+               value="{{ typed if error_for == c.id and typed else c.name }}">
+        <button type="submit">Rename</button>
+      </form>
+      {% if c.is_other %}
+      <p class="muted">Expenses that fit no other category go here, so it can't be deleted.</p>
+      {% else %}
+      <form method="post" action="/categories/{{ c.id }}/delete" class="delete"
+            onsubmit='return confirm({{ ("Delete " ~ c.name ~ "? Its expenses move to Other.")|tojson }})'>
+        <button type="submit" class="danger">Delete {{ c.name }}</button>
+      </form>
+      {% endif %}
+    </details>
+  </li>
+{% endfor %}
+</ul>
+{% endblock %}
