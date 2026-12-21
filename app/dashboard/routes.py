@@ -191,7 +191,7 @@ def _entries_page(request: Request, user_id: int, month: str | None, category: s
     today = rules.today_ist()
     month = pick_month(month, today)
     categories = repo.list_categories(user_id)
-    category_id = int(category) if category and category.isdigit() else None
+    category_id = int(category) if category and category.isdecimal() else None
     if category_id not in {c.id for c in categories}:
         category_id = None
     entries = repo.list_expenses(user_id, month, category_id)

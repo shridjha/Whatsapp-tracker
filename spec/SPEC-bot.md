@@ -101,7 +101,11 @@ Dashboard (works once, 15 min): {BASE_URL}/login?t=…
 Gemini waits at most 20 s with no library retries. If the main model is busy (5xx), rate-limited (429), gone (404) or too slow, one try on `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`); then the failure below.
 
 
-Any exception while handling a message (Gemini, DB, WhatsApp) → log it without message text or tokens, and try to send "Something went wrong, please try again." The dedupe row stays, so a redelivery of the same message is not processed twice.
+Any exception after the webhook has answered Meta (DB lookups included, so a database that is down still gets a reply) → log its type and code location, never message text or tokens, and try to reply:
+- nothing was saved or changed yet → "Something went wrong, please try again."
+- expenses were already saved, changed or deleted → "That was saved, but I couldn't confirm it. Type spending to check before sending it again." (so a resend doesn't duplicate, or delete the wrong entry; audit 21 Dec)
+
+The dedupe row stays, so a redelivery of the same message is not processed twice.
 
 ## Testing (`tests/test_bot.py`)
 

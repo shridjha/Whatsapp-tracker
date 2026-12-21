@@ -18,6 +18,8 @@ Wrong? Reply to my message, like: 340 tha
 Ask anything: food pe kitna gaya? (or type: spending)"""
 HELP_WORDS = {"help", "hi", "hello"}
 TRY_AGAIN = "Something went wrong, please try again."
+SAVED_UNCONFIRMED = "That was saved, but I couldn't confirm it. Type spending to check before sending it again."
+SAVED = "_saved"  # set on the message once it changed data, so a later failure doesn't invite a resend
 HINT = 'Wrong? Reply to this message, like "340 tha" or "Transport mein daalo"'
 HINT_FOR_FIRST = 5  # logged messages
 TEXT_OR_VOICE = "I understand text and voice notes only. Try: chai 20"
@@ -26,20 +28,19 @@ PERIODS = {"today": "today", "yesterday": "yesterday", "this_week": "this week",
 NOTHING_CHANGED = "Nothing changed. Reply to the confirmation, like: \"340 tha\" or \"Transport mein daalo\"."
 
 
-def handle_message(user: User, message: dict) -> None:
+def report_failure(message: dict, e: Exception) -> None:
+    """Log a failed message without its text, and tell the sender what to do."""
+    # Type and code location only: exception messages can contain what the user wrote.
+    where = "".join(traceback.format_tb(e.__traceback__)[-3:])
+    log.error("message %s failed with %s\n%s", message.get("id"), type(e).__name__, where)
     try:
-        _handle(user, message)
-    except Exception as e:
-        # Type and code location only: exception messages can contain what the user wrote.
-        where = "".join(traceback.format_tb(e.__traceback__)[-3:])
-        log.error("message %s failed with %s\n%s", message.get("id"), type(e).__name__, where)
-        try:
-            _reply(user, message, TRY_AGAIN)
-        except Exception as send_error:
-            log.error("message %s: could not send the try-again reply (%s)", message.get("id"), type(send_error).__name__)
+        whatsapp.send_text(message["from"], SAVED_UNCONFIRMED if message.get(SAVED) else TRY_AGAIN, reply_to=message["id"])
+    except Exception as send_error:
+        log.error("message %s: could not send the failure reply (%s)", message.get("id"), type(send_error).__name__)
 
 
-def _handle(user: User, message: dict) -> None:
+def handle_message(user: User, message: dict) -> None:
+    """Raises on failure; the webhook catches it and calls report_failure."""
     kind = message.get("type")
     if kind == "text":
         text, audio = message["text"]["body"], None
@@ -135,6 +136,7 @@ def _log(user, message, understood, categories, today, *, source: str, raw: str 
         _reply(user, message, "I couldn't find an amount. Try: uber 230, chai 20")
         return
     saved = repo.add_expenses(user.id, items)
+    message[SAVED] = True
     lines = [f'🎙️ Heard: "{transcript}"'] if transcript else []
     lines += [f"✅ {_line(e, today)}" for e in saved]
     lines += [f"⚠️ Skipped {name}: amount not clear" for name in skipped]
@@ -160,6 +162,7 @@ def _correct(user, message, fix: gemini.Correction | None, candidates: list[Expe
 
     if fix.delete:
         repo.delete_expense(user.id, target.id)
+        message[SAVED] = True
         _reply(user, message, f"🗑️ Removed: {rules.format_inr(target.amount_paise)} {target.label}\n{_month_total(user, today)}")
         return
 
@@ -184,6 +187,7 @@ def _correct(user, message, fix: gemini.Correction | None, candidates: list[Expe
         _reply(user, message, NOTHING_CHANGED)
         return
     fixed = repo.update_expense(user.id, target.id, **changes)
+    message[SAVED] = True
     _reply(user, message, f"✏️ Fixed: {_line(fixed, today)}\n{_month_total(user, today)}")
 
 

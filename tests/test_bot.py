@@ -643,3 +643,66 @@ def test_gemini_client_waits_at_most_20s_without_own_retries(bot_env):
     gemini_module._client.cache_clear()
     opts = gemini_module.HTTP_OPTIONS
     assert opts.timeout == 20_000 and opts.retry_options.attempts == 1
+
+
+# --- failures after saving, and before handling (audit 21 Dec) ---
+
+SAVED_UNCONFIRMED = "That was saved, but I couldn't confirm it. Type spending to check before sending it again."
+
+
+def flaky_send(monkeypatch, fail_times: int = 1) -> list:
+    """send_text that fails the first `fail_times` calls (like a timeout), then records replies."""
+    from app.bot import whatsapp
+
+    replies, calls = [], {"n": 0}
+
+    def send(to, body, reply_to=None):
+        calls["n"] += 1
+        if calls["n"] <= fail_times:
+            raise httpx.ReadTimeout("slow")
+        replies.append({"to": to, "body": body, "reply_to": reply_to})
+        return f"wamid.out.{calls['n']}"
+
+    monkeypatch.setattr(whatsapp, "send_text", send)
+    return replies
+
+
+def test_failure_after_saving_does_not_ask_to_send_again(db, client, gemini, monkeypatch):
+    replies = flaky_send(monkeypatch)
+    gemini.answer = understood(("20", "Chai", "Food", None))
+    send(client, "chai 20")
+    assert [e.label for e in repo.latest_batch(owner_id())] == ["Chai"]
+    assert replies == [{"to": OWNER, "body": SAVED_UNCONFIRMED, "reply_to": "wamid.in.1"}]
+
+
+def test_failure_after_delete_does_not_ask_to_send_again(db, client, gemini, sent, monkeypatch):
+    gemini.answer = understood(("230", "Uber", "Transport", None), ("20", "Chai", "Food", None))
+    send(client, "uber 230, chai 20")
+    replies = flaky_send(monkeypatch)
+    gemini.answer = gemini_module.Understanding(
+        intent="correct", transcript=None, expenses=[], query=None,
+        correction=gemini_module.Correction(index=1, amount=None, label=None, category=None, date=None, delete=True),
+    )
+    send(client, "chai delete", "wamid.in.2", reply_to=sent[0]["id"])
+    assert [e.label for e in repo.latest_batch(owner_id())] == ["Uber"]
+    assert replies[0]["body"] == SAVED_UNCONFIRMED
+
+
+def test_failure_before_saving_still_says_try_again(db, client, gemini, monkeypatch):
+    replies = flaky_send(monkeypatch)
+    send(client, "spending")  # a question: nothing is saved before the reply fails
+    assert replies[0]["body"] == TRY_AGAIN
+
+
+def test_failure_database_down_before_handling_replies(db, client, gemini, sent, monkeypatch, caplog):
+    import psycopg
+
+    def down(phone):
+        raise psycopg.OperationalError("connection to server failed")
+
+    monkeypatch.setattr(repo, "get_or_create_user", down)
+    with caplog.at_level(logging.ERROR):
+        send(client, "secret chai 20")
+    assert sent == [{"to": OWNER, "body": TRY_AGAIN, "reply_to": "wamid.in.1", "id": "wamid.out.1"}]
+    assert "OperationalError" in caplog.text and "secret" not in caplog.text
+    assert gemini.calls == []

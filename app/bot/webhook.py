@@ -58,8 +58,11 @@ def process(message: dict) -> None:
     phone = message["from"]
     if not repo.is_allowed(phone):
         return
-    user = repo.get_or_create_user(phone)
-    # shortcut: marked before handling, so a crash mid-handling means no reply; move to a job table if it bites.
-    if not repo.mark_processed(message["id"], user.id):
-        return
-    handle.handle_message(user, message)
+    try:  # Meta already has its 200, so any failure from here on must reach the user as a reply
+        user = repo.get_or_create_user(phone)
+        # shortcut: marked before handling, so a process killed mid-handling means no reply; move to a job table if it bites.
+        if not repo.mark_processed(message["id"], user.id):
+            return
+        handle.handle_message(user, message)
+    except Exception as e:
+        handle.report_failure(message, e)

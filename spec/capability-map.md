@@ -30,7 +30,7 @@ The sections below apply to every module. Module specs only add to them.
 - Dashboard: Jinja2 templates rendered on the server; charts are plain HTML and CSS. No frontend build, no scripts.
 
 Dependencies (the complete list; adding one needs approval):
-`fastapi`, `uvicorn`, `psycopg[binary]`, `jinja2`, `python-multipart`, `itsdangerous`, `httpx`, `google-genai`, `pytest`.
+`fastapi`, `uvicorn`, `psycopg[binary]`, `jinja2`, `python-multipart`, `itsdangerous`, `httpx`, `google-genai`, `pydantic`, `pytest`, pinned to exact versions in `requirements.txt` (upgrade on purpose, then run the tests).
 
 ## Configuration (environment variables)
 

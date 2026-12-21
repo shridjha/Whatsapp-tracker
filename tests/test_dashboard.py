@@ -538,3 +538,11 @@ def test_categories_tricky_names_are_escaped(db, web):
     start = html.index(f'action="/categories/{cid}/delete"')
     attr = html[start:html.index(">", start)]
     assert "onsubmit='return confirm(\"Delete Bob\\u0027s \\\"x\\\" \\u003c/script\\u003e\\u003cb\\u003e? Its expenses move to Other.\")'" in attr
+
+
+@pytest.mark.parametrize("odd", ["²", "١٢", "-1", "1.5", "99999999999999999999"])
+def test_entries_odd_category_filter_shows_everything(db, web, odd):
+    user = login(web)
+    add(user, ("Food", 20, rules.today_ist(), "Chai"))
+    r = web.get(f"/entries?category={odd}")
+    assert r.status_code == 200 and "Chai" in text(r.text)
