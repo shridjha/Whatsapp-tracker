@@ -1,0 +1,27 @@
+# Render reads this file to run the bot. No secrets here: `sync: false` makes Render ask for the value.
+services:
+  - type: web
+    name: daily-kharcha-bot
+    runtime: python
+    plan: free
+    region: singapore # closest to India; can't be changed later
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: TELEGRAM_TOKEN
+        sync: false
+      - key: TELEGRAM_ID
+        sync: false
+      - key: ALLOWED_NUMBERS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash-lite
+      - key: SESSION_SECRET
+        generateValue: true

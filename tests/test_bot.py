@@ -30,6 +30,16 @@ def test_webhook_startup_fails_without_config(bot_env, monkeypatch):
             pass
 
 
+def test_base_url_defaults_to_renders_own_address(monkeypatch):
+    from app.config import env
+
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://x.onrender.com")
+    monkeypatch.delenv("BASE_URL", raising=False)
+    assert env("BASE_URL") == "https://x.onrender.com"
+    monkeypatch.setenv("BASE_URL", "https://mine.example")
+    assert env("BASE_URL") == "https://mine.example"
+
+
 def test_webhook_verify_handshake(client):
     good = {"hub.mode": "subscribe", "hub.verify_token": BOT_ENV["WHATSAPP_VERIFY_TOKEN"], "hub.challenge": "1158201444"}
     r = client.get("/webhook", params=good)
@@ -585,10 +595,11 @@ def test_failure_when_sending_also_fails_still_answers_meta(db, client, gemini, 
 
 class FakeModels:
     def __init__(self, outcomes):
-        self.outcomes, self.models = list(outcomes), []
+        self.outcomes, self.models, self.waits = list(outcomes), [], []
 
     def generate_content(self, model, contents, config):
         self.models.append(model)
+        self.waits.append(config.http_options and config.http_options.timeout)
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -612,6 +623,7 @@ def test_fallback_model_used_when_gemini_busy(bot_env, monkeypatch):
     fake = use_fake_models(monkeypatch, [busy(), GOOD])
     assert gemini_module.understand("hi", ["Other"], date(2026, 12, 18)).intent == "help"
     assert fake.models == ["test-model", "gemini-3.5-flash-lite"]
+    assert fake.waits == [10_000, None]  # the backup gets the client's full 20 s
 
 
 def test_fallback_model_can_be_set(bot_env, monkeypatch):

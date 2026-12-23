@@ -111,7 +111,7 @@ Dashboard (works once, 15 min): {BASE_URL}/login?t=…
 
 ### Failures (Reliability)
 
-Gemini waits at most 20 s with no library retries. If the main model is busy (5xx), rate-limited (429), gone (404) or too slow, one try on `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`); then the failure below.
+The main model gets 10 s and the backup 20 s, with no library retries. If the main model is busy (5xx), rate-limited (429), gone (404) or too slow, one try on `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`); then the failure below.
 
 
 Any exception after the webhook has answered WhatsApp or Telegram (DB lookups included, so a database that is down still gets a reply) → log its type and code location, never message text or tokens, and try to reply:

@@ -15,8 +15,10 @@ from app.core.repo import Expense
 log = logging.getLogger(__name__)
 
 # Someone is waiting in the chat: give up after 20 s and let us decide about retrying, not the library
-# (its default retries took minutes when the free tier was busy, 18 Dec).
+# (its default retries took minutes when the free tier was busy, 18 Dec). The main model gets only 10 s, since
+# the backup is next; normal answers take 1-5 s, and 10 s is the shortest wait Gemini accepts.
 HTTP_OPTIONS = types.HttpOptions(timeout=20_000, retry_options=types.HttpRetryOptions(attempts=1))
+MAIN_MODEL_WAIT = types.HttpOptions(timeout=10_000)
 DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 
 # No default values below: every field is required (nullable where it may be empty), so Gemini fills all of them.
@@ -134,7 +136,8 @@ def understand(
         temperature=0,
     )
     try:
-        response = _client().models.generate_content(model=env("GEMINI_MODEL"), contents=contents, config=config)
+        quick = config.model_copy(update={"http_options": MAIN_MODEL_WAIT})
+        response = _client().models.generate_content(model=env("GEMINI_MODEL"), contents=contents, config=quick)
     except Exception as e:
         if not _worth_retrying(e):
             raise

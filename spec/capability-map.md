@@ -45,7 +45,7 @@ Dependencies (the complete list; adding one needs approval):
 | `WHATSAPP_VERIFY_TOKEN` | bot | Webhook setup handshake |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | bot | Gemini access and model id |
 | `GEMINI_FALLBACK_MODEL` (optional) | bot | Tried once when the main model is busy, rate-limited, gone or slow; default `gemini-3.5-flash-lite` |
-| `BASE_URL` | bot | Public URL used in the login link |
+| `BASE_URL` | bot | Public URL used in the login link. On Render it defaults to the service's own address (`RENDER_EXTERNAL_URL`) |
 | `SESSION_SECRET` | dashboard | Signs the session cookie |
 | `TEST_DATABASE_URL` | tests | Test-only database (local Postgres); wiped by every test run |
 
@@ -79,6 +79,7 @@ app/
   bot/handle.py      message → action → reply
   dashboard/routes.py
   dashboard/templates/*.html
+render.yaml          how Render runs the app (no secrets)
 tests/
   conftest.py        test DB, fakes for Gemini and WhatsApp
   test_core.py  test_bot.py  test_telegram.py  test_dashboard.py
