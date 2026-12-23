@@ -20,6 +20,7 @@ HELP_WORDS = {"help", "hi", "hello", "/start"}  # Telegram sends /start when a c
 TRY_AGAIN = "Something went wrong, please try again."
 SAVED_UNCONFIRMED = "That was saved, but I couldn't confirm it. Type spending to check before sending it again."
 SAVED = "_saved"  # set on the message once it changed data, so a later failure doesn't invite a resend
+TYPING = "_typing"  # on a Telegram message: the event that ends "typing…"
 HINT = 'Wrong? Reply to this message, like "340 tha" or "Transport mein daalo"'
 HINT_FOR_FIRST = 5  # logged messages
 TEXT_OR_VOICE = "I understand text and voice notes only. Try: chai 20"
@@ -34,6 +35,8 @@ def _channel(message: dict):
 
 def _reply(message: dict, body: str) -> str:
     """Reply in the app and chat the message came from."""
+    if TYPING in message:
+        message[TYPING].set()  # before sending, so "typing…" can't come back after the answer
     return _channel(message).send_text(message.get("chat", message["from"]), body, reply_to=message["id"])
 
 

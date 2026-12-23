@@ -123,6 +123,8 @@ def process(message: dict) -> None:
         # shortcut: marked before handling, so a process killed mid-handling means no reply; move to a job table if it bites.
         if not repo.mark_processed(message["id"], user.id):
             return
+        if message.get("via") == "telegram":
+            message[handle.TYPING] = telegram.show_typing(message["chat"])
         handle.handle_message(user, message)
     except Exception as e:
         handle.report_failure(message, e)

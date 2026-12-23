@@ -29,6 +29,7 @@ WhatsApp stays the goal; Telegram is a second way in, not a replacement. Either 
 4. Message ids are stored as `tg.<bot>.<chat>.<number>` in the `wa_*` columns, because Telegram's numbers are only unique inside a chat.
 5. The account is the first number in `ALLOWED_NUMBERS`, so expenses carry over when WhatsApp is switched on. Nothing to migrate.
 6. Link previews are off: a preview would open the one-time dashboard link and use it up.
+7. "typing…" shows from the moment a message is accepted until just before the reply is sent (`sendChatAction`, repeated every 4 s, a minute at most). If it fails, the reply still goes out.
 
 Setup: `python -m app.bot.telegram` once the app is online, and again if `BASE_URL` or the token changes.
 

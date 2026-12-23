@@ -4,12 +4,14 @@
 """
 import hashlib
 import logging
+import threading
 
 import httpx
 
 from app.config import env
 
 API = "https://api.telegram.org"
+TYPING_EVERY = 4  # seconds; Telegram clears "typing…" after about 5, or when our message arrives
 
 # Telegram puts the bot token in every URL, and httpx logs URLs at INFO.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -43,6 +45,23 @@ def send_text(to: int, body: str, reply_to: str | None = None) -> str:
     if reply_to:
         payload["reply_parameters"] = {"message_id": int(reply_to.split(".")[-1]), "allow_sending_without_reply": True}
     return message_id(to, _call("sendMessage", payload)["message_id"])
+
+
+def show_typing(chat: int) -> threading.Event:
+    """Show "typing…" in the chat until the returned event is set, or for a minute at most."""
+    done = threading.Event()
+
+    def keep_showing() -> None:
+        for _ in range(int(60 / TYPING_EVERY)):
+            try:
+                _call("sendChatAction", {"chat_id": chat, "action": "typing"})
+            except Exception:
+                pass  # only decoration: the answer goes out either way
+            if done.wait(TYPING_EVERY):
+                return
+
+    threading.Thread(target=keep_showing, daemon=True).start()
+    return done
 
 
 def download_media(file_id: str) -> tuple[bytes, str]:

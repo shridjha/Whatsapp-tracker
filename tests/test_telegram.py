@@ -1,5 +1,7 @@
 """Telegram as the second way in: same handling and same account as WhatsApp. No network."""
 import json
+import threading
+import time
 
 import httpx
 import pytest
@@ -26,6 +28,7 @@ def tg(bot_env, monkeypatch):
             monkeypatch.delenv(name)
     monkeypatch.setenv("TELEGRAM_TOKEN", TOKEN)
     monkeypatch.setenv("TELEGRAM_ID", str(ME))
+    monkeypatch.setattr(telegram, "show_typing", lambda chat: threading.Event())  # no network
     with TestClient(app) as c:
         yield c
 
@@ -176,6 +179,65 @@ def test_moving_to_whatsapp_keeps_the_same_account(db, tg, gemini, tg_sent, sent
     post_webhook(tg, wa_payload(text_msg("uber 230")))
     assert sent[0]["to"] == OWNER and "This month: ₹250" in sent[0]["body"]
     assert len(tg_sent) == 1
+
+
+# --- "typing…" ---
+
+real_show_typing = telegram.show_typing
+
+
+@pytest.fixture
+def typing(tg, monkeypatch):
+    """Every "typing…" started: (chat, event that ends it)."""
+    started = []
+
+    def fake(chat):
+        started.append((chat, threading.Event()))
+        return started[-1][1]
+
+    monkeypatch.setattr(telegram, "show_typing", fake)
+    return started
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_typing_shows_while_thinking_and_ends_before_the_answer(db, tg, typing, gemini, monkeypatch, fails):
+    seen = []
+
+    def understand(*a, **k):
+        seen.append(("thinking", typing[0][1].is_set()))
+        if fails:
+            raise RuntimeError("boom")
+        return understood(("20", "Chai", "Food", None))
+
+    monkeypatch.setattr(gemini_module, "understand", understand)
+    monkeypatch.setattr(telegram, "send_text", lambda to, *a, **k: seen.append(("answer", typing[0][1].is_set())) or telegram.message_id(to, 9))
+    deliver(tg, update(text="chai 20"))
+    assert [chat for chat, _ in typing] == [ME]
+    assert seen == [("thinking", False), ("answer", True)]
+
+
+def test_typing_not_shown_for_a_repeat_or_a_stranger(db, tg, typing, handled):
+    deliver(tg, update(1, text="chai 20"))
+    deliver(tg, update(1, text="chai 20"))
+    deliver(tg, update(2, sender=999, text="chai 20"))
+    assert len(typing) == 1
+
+
+@pytest.mark.parametrize("status", [200, 500])
+def test_typing_repeats_until_ended_even_if_telegram_fails(tg, monkeypatch, status):
+    calls = []
+    fake_api(monkeypatch, lambda r: calls.append(json.loads(r.content)) or httpx.Response(status, json={"ok": True, "result": True}))
+    monkeypatch.setattr(telegram, "TYPING_EVERY", 0.01)
+    done = real_show_typing(ME)
+    deadline = time.time() + 5
+    while len(calls) < 3 and time.time() < deadline:
+        time.sleep(0.01)
+    done.set()
+    time.sleep(0.1)
+    ended_at = len(calls)
+    time.sleep(0.1)
+    assert ended_at >= 3 and len(calls) == ended_at
+    assert calls[0] == {"chat_id": ME, "action": "typing"}
 
 
 # --- calls to Telegram ---
