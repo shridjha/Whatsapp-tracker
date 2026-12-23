@@ -17,6 +17,13 @@ It runs on Telegram today, on free hosting. WhatsApp support is built in too, an
 | `180 tha`, as a reply to that message | ✏️ Fixed: ₹180 Auto → Transport (22 Dec)<br>This month: ₹430 |
 | `food pe kitna gaya?` | Food this month: ₹20, the month's top categories, and a link to the dashboard |
 
+**In Telegram:** voice notes in Hindi and Hinglish, three expenses from one voice note, and a date spoken as "22 tarikh".
+
+<p>
+  <img src="docs/chat-voice.jpg" alt="Telegram chat: a Hindi voice note logged as ₹150 Rapido under Transport, then a Hinglish voice note logged as three expenses: Rapido, lunch and a Coke" width="340" align="top">
+  <img src="docs/chat-dates.jpg" alt="Telegram chat: a lunch logged by voice, the bot's help message, and a ₹1,000 SIP logged for 22 December" width="340" align="top">
+</p>
+
 - Several expenses in one message, and dates like "kal" (yesterday).
 - Mistakes are fixed by replying in the chat, or on the dashboard.
 - The dashboard opens with a one-time link from the bot, so there is no password.
