@@ -90,6 +90,11 @@ def is_allowed(phone: str) -> bool:
     return _digits(phone) in allowed
 
 
+def owner_phone() -> str:
+    """The first allowed number, written as WhatsApp sends it."""
+    return _digits(os.environ.get("ALLOWED_NUMBERS", "").split(",")[0])
+
+
 def get_or_create_user(phone: str) -> User:
     with transaction() as cur:
         row = cur.execute(

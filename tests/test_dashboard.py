@@ -6,7 +6,7 @@ from app.core import repo
 from tests.conftest import OWNER, login
 
 EXPIRED = "This link has expired or was already used."
-ASK = "Ask the bot anything on WhatsApp to get a login link."
+ASK = "Ask the bot anything in the chat to get a login link."
 
 
 # --- login and session ---
@@ -309,7 +309,7 @@ def test_entries_list_month_newest_first_with_source(db, web):
     ])
     page = text(web.get(f"/entries?month={first:%Y-%m}").text)
     assert page.index("Uber") < page.index("Chai")
-    assert "Voice" in page and "WhatsApp" in page
+    assert "Voice" in page and "Chat" in page
     assert "2 entries · ₹250" in page
 
 

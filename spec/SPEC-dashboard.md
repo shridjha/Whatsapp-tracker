@@ -5,16 +5,16 @@ Module of [capability-map.md](capability-map.md). Depends on [core](SPEC-core.md
 
 ## Objective
 
-A private web page where the user sees where the money went in any month and fixes mistakes: edit, delete or add entries, and manage categories. Corrections made by chat reply show here at once, since both read the same rows. Login is a one-time link from WhatsApp; there is no password.
+A private web page where the user sees where the money went in any month and fixes mistakes: edit, delete or add entries, and manage categories. Corrections made by chat reply show here at once, since both read the same rows. Login is a one-time link from the chat; there is no password.
 
 Covers PRD: user stories 6–8; F7–F10; Privacy requirements.
 
 ## Login and Session (F7)
 
-- `GET /login?t=<token>`: `redeem_login_token`. Success → set session cookie, redirect to `/`. Failure → page "This link has expired or was already used. Ask the bot anything on WhatsApp for a new link." (same message for every failure).
+- `GET /login?t=<token>`: `redeem_login_token`. Success → set session cookie, redirect to `/`. Failure → page "This link has expired or was already used. Ask the bot anything in the chat for a new link." (same message for every failure).
 - Session: a `session` cookie holding only `user_id`, signed with `itsdangerous` and `SESSION_SECRET` (read when needed, like every other setting), valid 30 days; `HttpOnly`, `SameSite=Lax`, `Secure` when `BASE_URL` is https. Pages send `Cache-Control: no-store`.
 - The access log shows `/login?t=…`, never the token.
-- Every page except `/login` and `/health` requires a session; without one → page "Ask the bot anything on WhatsApp to get a login link."
+- Every page except `/login` and `/health` requires a session; without one → page "Ask the bot anything in the chat to get a login link."
 - `POST /logout` clears the session.
 
 ## Pages
@@ -65,4 +65,4 @@ FastAPI `TestClient` against the test DB.
 ## Success Criteria
 
 - All tests above pass.
-- Manual check on a phone browser: login from the WhatsApp link, open last month, fix a category, totals update.
+- Manual check on a phone browser: login from the chat link, open last month, fix a category, totals update.

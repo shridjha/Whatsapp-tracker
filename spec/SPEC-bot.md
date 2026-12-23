@@ -1,11 +1,11 @@
 # Spec: bot — V1
 
-Status: proposed (revised 18 Dec: chat corrections, one reply per question, no budget alerts; chart image moved to after V1)
+Status: proposed (revised 23 Dec: Telegram added next to WhatsApp, because Meta asks for business verification; revised 18 Dec: chat corrections, one reply per question, no budget alerts; chart image moved to after V1)
 Module of [capability-map.md](capability-map.md). Depends on [core](SPEC-core.md).
 
 ## Objective
 
-Make logging an expense on WhatsApp take a few seconds. You send text or a voice note in English, Hindi or Hinglish. The bot logs every expense in it to one of your own categories and replies with exactly what it logged. You fix mistakes by replying in the chat. Any question gets one text reply with a short answer, the month's top categories and the dashboard link.
+Make logging an expense in a chat app take a few seconds: Telegram first, WhatsApp when Meta allows it. You send text or a voice note in English, Hindi or Hinglish. The bot logs every expense in it to one of your own categories and replies with exactly what it logged. You fix mistakes by replying in the chat. Any question gets one text reply with a short answer, the month's top categories and the dashboard link.
 
 Covers PRD: user stories 1, 2, 3, 5, 6 (5 and 6 merged into one reply); F1–F4, F6, F7, F11, F12; Speed, Reliability and Privacy requirements. Adds chat corrections (owner decision, 18 Dec). Drops F5 budgets for V1.
 
@@ -18,6 +18,19 @@ Covers PRD: user stories 1, 2, 3, 5, 6 (5 and 6 merged into one reply); F1–F4,
   3. Ignore status updates (sent/delivered/read).
   4. Sender not in `ALLOWED_NUMBERS` → ignore, no reply.
   5. `mark_processed(message.id)` false → already handled, stop.
+
+### Telegram (`POST /telegram`, owner decision 23 Dec)
+
+WhatsApp stays the goal; Telegram is a second way in, not a replacement. Either or both can be on: an app with no keys answers 404, half-filled keys stop the app at startup.
+
+1. `X-Telegram-Bot-Api-Secret-Token` must equal `telegram.webhook_secret()` (derived from the bot token), else 403.
+2. Only private messages from `TELEGRAM_ID` are handled. Everything else is ignored, no reply.
+3. The update is turned into the WhatsApp message shape, so `handle.py` treats both the same; replies go back through the app the message came from. `/start` gets the help reply.
+4. Message ids are stored as `tg.<bot>.<chat>.<number>` in the `wa_*` columns, because Telegram's numbers are only unique inside a chat.
+5. The account is the first number in `ALLOWED_NUMBERS`, so expenses carry over when WhatsApp is switched on. Nothing to migrate.
+6. Link previews are off: a preview would open the one-time dashboard link and use it up.
+
+Setup: `python -m app.bot.telegram` once the app is online, and again if `BASE_URL` or the token changes.
 
 ## Handling a Message (`app/bot/handle.py`)
 
@@ -101,7 +114,7 @@ Dashboard (works once, 15 min): {BASE_URL}/login?t=…
 Gemini waits at most 20 s with no library retries. If the main model is busy (5xx), rate-limited (429), gone (404) or too slow, one try on `GEMINI_FALLBACK_MODEL` (default `gemini-3.5-flash-lite`); then the failure below.
 
 
-Any exception after the webhook has answered Meta (DB lookups included, so a database that is down still gets a reply) → log its type and code location, never message text or tokens, and try to reply:
+Any exception after the webhook has answered WhatsApp or Telegram (DB lookups included, so a database that is down still gets a reply) → log its type and code location, never message text or tokens, and try to reply:
 - nothing was saved or changed yet → "Something went wrong, please try again."
 - expenses were already saved, changed or deleted → "That was saved, but I couldn't confirm it. Type spending to check before sending it again." (so a resend doesn't duplicate, or delete the wrong entry; audit 21 Dec)
 
@@ -109,7 +122,7 @@ The dedupe row stays, so a redelivery of the same message is not processed twice
 
 ## Testing (`tests/test_bot.py`)
 
-Fake Gemini and fake WhatsApp from `conftest.py`.
+Fake Gemini and fake WhatsApp from `conftest.py`. Telegram has its own file, `tests/test_telegram.py`: who gets in, setup, the whole flow, same account on both apps, token never logged.
 - Bad signature → 403, nothing saved. Good signature → 200.
 - Sender not allowed → nothing saved, nothing sent.
 - Same `message.id` delivered twice → one set of expenses, one reply.

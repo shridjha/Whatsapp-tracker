@@ -1,9 +1,9 @@
-"""One incoming WhatsApp message → what to do and what to reply."""
+"""One incoming message, from WhatsApp or Telegram → what to do and what to reply."""
 import logging
 import traceback
 from datetime import date, timedelta
 
-from app.bot import gemini, whatsapp
+from app.bot import gemini, telegram, whatsapp
 from app.config import env
 from app.core import repo, rules
 from app.core.repo import Category, Expense, User
@@ -16,7 +16,7 @@ HELP = """Hi! I keep track of what you spend.
 • Or send a voice note 🎙️
 Wrong? Reply to my message, like: 340 tha
 Ask anything: food pe kitna gaya? (or type: spending)"""
-HELP_WORDS = {"help", "hi", "hello"}
+HELP_WORDS = {"help", "hi", "hello", "/start"}  # Telegram sends /start when a chat is opened
 TRY_AGAIN = "Something went wrong, please try again."
 SAVED_UNCONFIRMED = "That was saved, but I couldn't confirm it. Type spending to check before sending it again."
 SAVED = "_saved"  # set on the message once it changed data, so a later failure doesn't invite a resend
@@ -28,13 +28,22 @@ PERIODS = {"today": "today", "yesterday": "yesterday", "this_week": "this week",
 NOTHING_CHANGED = "Nothing changed. Reply to the confirmation, like: \"340 tha\" or \"Transport mein daalo\"."
 
 
+def _channel(message: dict):
+    return telegram if message.get("via") == "telegram" else whatsapp
+
+
+def _reply(message: dict, body: str) -> str:
+    """Reply in the app and chat the message came from."""
+    return _channel(message).send_text(message.get("chat", message["from"]), body, reply_to=message["id"])
+
+
 def report_failure(message: dict, e: Exception) -> None:
     """Log a failed message without its text, and tell the sender what to do."""
     # Type and code location only: exception messages can contain what the user wrote.
     where = "".join(traceback.format_tb(e.__traceback__)[-3:])
     log.error("message %s failed with %s\n%s", message.get("id"), type(e).__name__, where)
     try:
-        whatsapp.send_text(message["from"], SAVED_UNCONFIRMED if message.get(SAVED) else TRY_AGAIN, reply_to=message["id"])
+        _reply(message, SAVED_UNCONFIRMED if message.get(SAVED) else TRY_AGAIN)
     except Exception as send_error:
         log.error("message %s: could not send the failure reply (%s)", message.get("id"), type(send_error).__name__)
 
@@ -45,17 +54,17 @@ def handle_message(user: User, message: dict) -> None:
     if kind == "text":
         text, audio = message["text"]["body"], None
     elif kind == "audio":
-        text, audio = None, whatsapp.download_media(message["audio"]["id"])
+        text, audio = None, _channel(message).download_media(message["audio"]["id"])
     elif kind == "reaction":
         return  # an emoji on one of our messages needs no answer
     else:
-        _reply(user, message, TEXT_OR_VOICE)
+        _reply(message, TEXT_OR_VOICE)
         return
     categories = repo.list_categories(user.id)
     today = rules.today_ist()
     word = (text or "").strip().lower()
     if word in HELP_WORDS:
-        _reply(user, message, HELP)
+        _reply(message, HELP)
         return
     if word in KEYWORDS:
         _answer(user, message, None, categories, today)
@@ -72,11 +81,7 @@ def handle_message(user: User, message: dict) -> None:
     elif understood.intent == "query":
         _answer(user, message, understood.query, categories, today)
     else:
-        _reply(user, message, HELP)
-
-
-def _reply(user: User, message: dict, body: str) -> str:
-    return whatsapp.send_text(user.phone, body, reply_to=message["id"])
+        _reply(message, HELP)
 
 
 def _candidates(user: User, message: dict) -> list[Expense]:
@@ -133,7 +138,7 @@ def _log(user, message, understood, categories, today, *, source: str, raw: str 
             )
         )
     if not items:
-        _reply(user, message, "I couldn't find an amount. Try: uber 230, chai 20")
+        _reply(message, "I couldn't find an amount. Try: uber 230, chai 20")
         return
     saved = repo.add_expenses(user.id, items)
     message[SAVED] = True
@@ -143,13 +148,13 @@ def _log(user, message, understood, categories, today, *, source: str, raw: str 
     lines.append(_month_total(user, today))
     if repo.whatsapp_batch_count(user.id) <= HINT_FOR_FIRST:
         lines.append(HINT)
-    reply_id = _reply(user, message, "\n".join(lines))
+    reply_id = _reply(message, "\n".join(lines))
     repo.set_reply_id(user.id, message["id"], reply_id)
 
 
 def _correct(user, message, fix: gemini.Correction | None, candidates: list[Expense], categories, today) -> None:
     if fix is None or not candidates:
-        _reply(user, message, NOTHING_CHANGED)
+        _reply(message, NOTHING_CHANGED)
         return
     if len(candidates) == 1:
         target = candidates[0]
@@ -157,13 +162,13 @@ def _correct(user, message, fix: gemini.Correction | None, candidates: list[Expe
         target = candidates[fix.index]
     else:
         labels = [e.label for e in candidates]
-        _reply(user, message, f"Which one: {', '.join(labels[:-1])} or {labels[-1]}? Reply to the confirmation, like: \"{labels[0]} 30\".")
+        _reply(message, f"Which one: {', '.join(labels[:-1])} or {labels[-1]}? Reply to the confirmation, like: \"{labels[0]} 30\".")
         return
 
     if fix.delete:
         repo.delete_expense(user.id, target.id)
         message[SAVED] = True
-        _reply(user, message, f"🗑️ Removed: {rules.format_inr(target.amount_paise)} {target.label}\n{_month_total(user, today)}")
+        _reply(message, f"🗑️ Removed: {rules.format_inr(target.amount_paise)} {target.label}\n{_month_total(user, today)}")
         return
 
     changes = {}
@@ -171,12 +176,12 @@ def _correct(user, message, fix: gemini.Correction | None, candidates: list[Expe
         try:
             changes["amount_paise"] = rules.to_paise(fix.amount)
         except ValueError:
-            _reply(user, message, f"I couldn't read the amount \"{fix.amount}\". {NOTHING_CHANGED}")
+            _reply(message, f"I couldn't read the amount \"{fix.amount}\". {NOTHING_CHANGED}")
             return
     if fix.category:
         category = _find_category(categories, fix.category)
         if category is None:
-            _reply(user, message, f"You don't have a category called {fix.category}. {NOTHING_CHANGED}")
+            _reply(message, f"You don't have a category called {fix.category}. {NOTHING_CHANGED}")
             return
         changes["category_id"] = category.id
     if fix.label and fix.label.strip():
@@ -184,11 +189,11 @@ def _correct(user, message, fix: gemini.Correction | None, candidates: list[Expe
     if day := _past_date(fix.date, today):
         changes["spent_on"] = day
     if not changes:
-        _reply(user, message, NOTHING_CHANGED)
+        _reply(message, NOTHING_CHANGED)
         return
     fixed = repo.update_expense(user.id, target.id, **changes)
     message[SAVED] = True
-    _reply(user, message, f"✏️ Fixed: {_line(fixed, today)}\n{_month_total(user, today)}")
+    _reply(message, f"✏️ Fixed: {_line(fixed, today)}\n{_month_total(user, today)}")
 
 
 def _period(name: str, today: date) -> tuple[date, date]:
@@ -223,4 +228,4 @@ def _answer(user, message, query: gemini.Query | None, categories, today) -> Non
         lines.append(f"Nothing logged in {month_first:%B}" + (" yet." if current else "."))
     token = repo.create_login_token(user.id)
     lines.append(f"Dashboard (works once, 15 min): {env('BASE_URL').rstrip('/')}/login?t={token}")
-    _reply(user, message, "\n".join(lines))
+    _reply(message, "\n".join(lines))

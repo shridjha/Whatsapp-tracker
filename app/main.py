@@ -10,10 +10,6 @@ from app.config import env
 REQUIRED = [
     "DATABASE_URL",
     "ALLOWED_NUMBERS",
-    "WHATSAPP_TOKEN",
-    "WHATSAPP_PHONE_ID",
-    "WHATSAPP_APP_SECRET",
-    "WHATSAPP_VERIFY_TOKEN",
     "GEMINI_API_KEY",
     "GEMINI_MODEL",
     "BASE_URL",
@@ -38,6 +34,7 @@ logging.getLogger("uvicorn.access").addFilter(HideLoginToken())
 async def lifespan(app: FastAPI):
     for name in REQUIRED:
         env(name)  # fail at startup, not on the first message
+    webhook.check_config()
     yield
 
 

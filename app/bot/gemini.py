@@ -5,7 +5,6 @@ from datetime import date
 from functools import cache
 from typing import Literal
 
-import httpx
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
@@ -15,7 +14,7 @@ from app.core.repo import Expense
 
 log = logging.getLogger(__name__)
 
-# A WhatsApp user is waiting: give up after 20 s and let us decide about retrying, not the library
+# Someone is waiting in the chat: give up after 20 s and let us decide about retrying, not the library
 # (its default retries took minutes when the free tier was busy, 18 Dec).
 HTTP_OPTIONS = types.HttpOptions(timeout=20_000, retry_options=types.HttpRetryOptions(attempts=1))
 DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite"
@@ -52,7 +51,7 @@ class Understanding(BaseModel):
     query: Query | None
 
 
-INSTRUCTIONS = """You read WhatsApp messages and voice notes from an Indian user who tracks spending.
+INSTRUCTIONS = """You read chat messages and voice notes from an Indian user who tracks spending.
 They write and speak English, Hindi or Hinglish. Reply only with JSON in the given schema.
 
 intent:
@@ -89,7 +88,8 @@ def _client() -> genai.Client:
 
 def _worth_retrying(e: Exception) -> bool:
     """Busy, rate-limited, model gone, or too slow: another model may answer. Bad requests won't improve."""
-    if isinstance(e, httpx.TimeoutException | errors.ServerError):
+    # By name: google-genai raises httpx or httpx2 timeouts, two libraries with the same class names.
+    if isinstance(e, errors.ServerError) or any(c.__name__ == "TimeoutException" for c in type(e).__mro__):
         return True
     return isinstance(e, errors.ClientError) and e.code in (404, 429)
 

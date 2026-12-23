@@ -5,11 +5,12 @@ Source: PRD "WhatsApp Expense Tracker Bot", 17 Dec 2026. V1 = PRD phase 1 (owner
 - Mistakes are fixed by replying in the chat (was a non-goal). The dashboard can still edit everything.
 - Any question gets one text reply: a short answer, the month's total and top categories, and the dashboard link. No separate `spending` / `dashboard` commands to remember. (Chart image dropped from V1 the same day; see Deferred.)
 - Budgets and budget alerts move out of V1, to after the 30-day trial.
+- 23 Dec: V1 goes live on Telegram, because Meta restricted the WhatsApp account until a business is verified. The WhatsApp code stays and can be switched on by adding its keys.
 
 | Module id | Responsibility | Depends on |
 |---|---|---|
 | `core` | Postgres schema and shared rules: users, categories, expenses, login tokens, allow-list, money and date helpers | — |
-| `bot` | WhatsApp webhook: capture by text and voice, categorize, confirm, corrections by chat reply, answers to questions (short answer + top categories + dashboard link), `help` | `core` |
+| `bot` | WhatsApp and Telegram webhooks: capture by text and voice, categorize, confirm, corrections by chat reply, answers to questions (short answer + top categories + dashboard link), `help` | `core` |
 | `dashboard` | One-time-link login, month view, entries and category management | `core` |
 
 Build order: `core` → `bot` → `dashboard`.
@@ -26,7 +27,7 @@ The sections below apply to every module. Module specs only add to them.
 - Python 3.12, one FastAPI app (webhook + dashboard + `/health`), served by uvicorn on Render free tier.
 - Postgres (Supabase free tier), plain SQL with `psycopg` 3. No ORM.
 - Gemini via `google-genai`, one call per message for both transcription and understanding. Model name is config.
-- WhatsApp Cloud API (official Meta API) over `httpx`.
+- WhatsApp Cloud API (official Meta API) and Telegram Bot API, both over `httpx`.
 - Dashboard: Jinja2 templates rendered on the server; charts are plain HTML and CSS. No frontend build, no scripts.
 
 Dependencies (the complete list; adding one needs approval):
@@ -38,7 +39,8 @@ Dependencies (the complete list; adding one needs approval):
 |---|---|---|
 | `DATABASE_URL` | all | Postgres connection string |
 | `ALLOWED_NUMBERS` | bot | Comma-separated phone numbers, digits only with country code (`919812345678`) |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | bot | Cloud API access |
+| `TELEGRAM_TOKEN`, `TELEGRAM_ID` | bot | Bot token from @BotFather; the owner's numeric Telegram id. Both or neither |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | bot | Cloud API access. All four WhatsApp keys or none; at least one app must be set up |
 | `WHATSAPP_APP_SECRET` | bot | Webhook signature check |
 | `WHATSAPP_VERIFY_TOKEN` | bot | Webhook setup handshake |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | bot | Gemini access and model id |
@@ -70,15 +72,16 @@ app/
   core/db.py         connection pool, transaction helper
   core/repo.py       every query; each takes user_id first
   core/rules.py      paise conversion, IST today/month, default categories
-  bot/webhook.py     routes: verify, receive
+  bot/webhook.py     routes: /webhook (WhatsApp), /telegram
   bot/whatsapp.py    send text, download media
+  bot/telegram.py    the same two, plus one-time setup
   bot/gemini.py      prompt + call + validate JSON
   bot/handle.py      message → action → reply
   dashboard/routes.py
   dashboard/templates/*.html
 tests/
   conftest.py        test DB, fakes for Gemini and WhatsApp
-  test_core.py  test_bot.py  test_dashboard.py
+  test_core.py  test_bot.py  test_telegram.py  test_dashboard.py
 spec/                this map and module specs
 ```
 

@@ -1,0 +1,64 @@
+"""Telegram Bot API calls: the same two functions as whatsapp.py. Tests replace them with fakes.
+
+`python -m app.bot.telegram` tells Telegram where to deliver messages; run it once per BASE_URL or token change.
+"""
+import hashlib
+import logging
+
+import httpx
+
+from app.config import env
+
+API = "https://api.telegram.org"
+
+# Telegram puts the bot token in every URL, and httpx logs URLs at INFO.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def _http() -> httpx.Client:
+    return httpx.Client(timeout=15)
+
+
+def _call(method: str, payload: dict):
+    with _http() as http:
+        r = http.post(f"{API}/bot{env('TELEGRAM_TOKEN')}/{method}", json=payload)
+        r.raise_for_status()
+        return r.json()["result"]
+
+
+def webhook_secret() -> str:
+    """Telegram sends this back with every message. Derived from the token, so there is no extra key to keep."""
+    return hashlib.sha256(b"webhook:" + env("TELEGRAM_TOKEN").encode()).hexdigest()
+
+
+def message_id(chat: int, number: int) -> str:
+    """Telegram numbers messages per bot and chat; ours must be unique across bots, chats and WhatsApp."""
+    return f"tg.{env('TELEGRAM_TOKEN').split(':')[0]}.{chat}.{number}"
+
+
+def send_text(to: int, body: str, reply_to: str | None = None) -> str:
+    """Send a text message; returns its id. reply_to quotes the user's message."""
+    # No preview: Telegram would open the one-time login link to draw it, and use the link up.
+    payload = {"chat_id": to, "text": body, "link_preview_options": {"is_disabled": True}}
+    if reply_to:
+        payload["reply_parameters"] = {"message_id": int(reply_to.split(".")[-1]), "allow_sending_without_reply": True}
+    return message_id(to, _call("sendMessage", payload)["message_id"])
+
+
+def download_media(file_id: str) -> tuple[bytes, str]:
+    """A voice note's bytes and MIME type. Telegram voice notes are OGG/Opus, like WhatsApp's."""
+    path = _call("getFile", {"file_id": file_id})["file_path"]
+    with _http() as http:
+        data = http.get(f"{API}/file/bot{env('TELEGRAM_TOKEN')}/{path}")
+        data.raise_for_status()
+        return data.content, "audio/ogg"
+
+
+def register() -> None:
+    url = f"{env('BASE_URL').rstrip('/')}/telegram"
+    _call("setWebhook", {"url": url, "secret_token": webhook_secret(), "allowed_updates": ["message"]})
+    print(f"Telegram now delivers messages to {url}")
+
+
+if __name__ == "__main__":
+    register()

@@ -639,6 +639,21 @@ def test_fallback_both_busy_raises(bot_env, monkeypatch):
         gemini_module.understand("hi", ["Other"], date(2026, 12, 18))
 
 
+def test_fallback_on_a_real_library_timeout():
+    """A server that accepts and never answers, so the library raises its own timeout, whatever class that is."""
+    import socket
+
+    from google import genai
+    from google.genai import types
+
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        client = genai.Client(api_key="x", http_options=types.HttpOptions(
+            base_url=f"http://127.0.0.1:{silent.getsockname()[1]}", timeout=200, retry_options=types.HttpRetryOptions(attempts=1)))
+        with pytest.raises(Exception) as caught:
+            client.models.generate_content(model="m", contents="x")
+    assert gemini_module._worth_retrying(caught.value), type(caught.value)
+
+
 def test_gemini_client_waits_at_most_20s_without_own_retries(bot_env):
     gemini_module._client.cache_clear()
     opts = gemini_module.HTTP_OPTIONS

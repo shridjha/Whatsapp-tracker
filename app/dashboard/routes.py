@@ -16,8 +16,8 @@ templates.env.filters["inr"] = rules.format_inr
 
 COOKIE = "session"
 MAX_AGE = 30 * 24 * 3600  # seconds
-EXPIRED = "This link has expired or was already used. Ask the bot anything on WhatsApp for a new link."
-ASK = "Ask the bot anything on WhatsApp to get a login link."
+EXPIRED = "This link has expired or was already used. Ask the bot anything in the chat for a new link."
+ASK = "Ask the bot anything in the chat to get a login link."
 
 
 def _signer() -> URLSafeTimedSerializer:
@@ -148,7 +148,7 @@ def month(request: Request, month: str | None = None) -> Response:
 # --- entries ---
 # shortcut: no CSRF tokens on forms; SameSite=Lax stops other sites posting them. Add tokens before other users join.
 
-SOURCES = {"text": "WhatsApp", "voice": "Voice", "dashboard": "Dashboard"}
+SOURCES = {"text": "Chat", "voice": "Voice", "dashboard": "Dashboard"}
 
 
 def not_found(request: Request, what: str = "entry") -> Response:
