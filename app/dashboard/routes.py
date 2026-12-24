@@ -57,6 +57,8 @@ def login(request: Request) -> Response:
     token = request.query_params.get("t", "")
     user_id = repo.redeem_login_token(token) if token else None
     if user_id is None:
+        if current_user_id(request) is not None:  # an old button in the chat, in a browser that is still logged in
+            return RedirectResponse("/", status_code=303)
         return render(request, "message.html", 400, heading="This link no longer works", message=EXPIRED)
     response = RedirectResponse("/", status_code=303)
     response.set_cookie(

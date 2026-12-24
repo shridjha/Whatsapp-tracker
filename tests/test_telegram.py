@@ -37,8 +37,8 @@ def tg(bot_env, monkeypatch):
 def tg_sent(monkeypatch):
     messages = []
 
-    def fake_send_text(to, body, reply_to=None):
-        messages.append({"to": to, "body": body, "reply_to": reply_to, "id": telegram.message_id(to, 900 + len(messages))})
+    def fake_send_text(to, body, reply_to=None, dashboard=None):
+        messages.append({"to": to, "body": body, "reply_to": reply_to, "dashboard": dashboard, "id": telegram.message_id(to, 900 + len(messages))})
         return messages[-1]["id"]
 
     monkeypatch.setattr(telegram, "send_text", fake_send_text)
@@ -179,6 +179,46 @@ def test_moving_to_whatsapp_keeps_the_same_account(db, tg, gemini, tg_sent, sent
     post_webhook(tg, wa_payload(text_msg("uber 230")))
     assert sent[0]["to"] == OWNER and "This month: ₹250" in sent[0]["body"]
     assert len(tg_sent) == 1
+
+
+# --- the dashboard button ---
+
+
+def test_button_logs_in_from_every_reply_about_expenses(db, tg, gemini, tg_sent):
+    def correct(**changes):
+        fix = dict(index=0, amount=None, label=None, category=None, date=None, delete=False) | changes
+        return gemini_module.Understanding(intent="correct", transcript=None, expenses=[], query=None, correction=gemini_module.Correction(**fix))
+
+    gemini.answer = understood(("230", "Uber", "Transport", None))
+    deliver(tg, update(1, text="uber 230"))
+    gemini.answer = correct(amount="340")
+    deliver(tg, update(2, text="340 tha"))
+    deliver(tg, update(3, text="spending"))
+    gemini.answer = correct(delete=True)
+    deliver(tg, update(4, text="delete this"))
+    assert [m["body"][0] for m in tg_sent] == ["✅", "✏", "D", "🗑"]
+    links = [m["dashboard"] for m in tg_sent]
+    assert len(set(links)) == 4
+    for link in links:
+        assert link.startswith("https://bot.example.test/login?t=")
+        assert repo.redeem_login_token(link.split("t=")[1]) is not None
+    assert not any("login" in m["body"] for m in tg_sent)
+
+
+def test_button_not_on_help_or_failures(db, tg, gemini, tg_sent):
+    deliver(tg, update(1, text="hi"))
+    gemini.answer = RuntimeError("boom")
+    deliver(tg, update(2, text="chai 20"))
+    assert [m["dashboard"] for m in tg_sent] == [None, None]
+
+
+def test_button_is_sent_as_an_inline_keyboard(tg, monkeypatch):
+    seen = []
+    fake_api(monkeypatch, lambda r: seen.append(json.loads(r.content)) or httpx.Response(200, json={"ok": True, "result": {"message_id": 1}}))
+    telegram.send_text(ME, "saved", dashboard="https://x.test/login?t=1")
+    telegram.send_text(ME, "help")
+    assert seen[0]["reply_markup"] == {"inline_keyboard": [[{"text": "📊 Open dashboard", "url": "https://x.test/login?t=1"}]]}
+    assert "reply_markup" not in seen[1]
 
 
 # --- "typing…" ---

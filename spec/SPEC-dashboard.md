@@ -11,7 +11,7 @@ Covers PRD: user stories 6–8; F7–F10; Privacy requirements.
 
 ## Login and Session (F7)
 
-- `GET /login?t=<token>`: `redeem_login_token`. Success → set session cookie, redirect to `/`. Failure → page "This link no longer works. It has expired or was already used. Ask the bot anything in the chat for a new link." (same message for every failure).
+- `GET /login?t=<token>`: `redeem_login_token`. Success → set session cookie, redirect to `/`. Failure → page "This link no longer works. It has expired or was already used. Ask the bot anything in the chat for a new link." (same message for every failure). In a browser that is already logged in, a used or expired link opens `/` instead, so old buttons in the chat keep working.
 - Session: a `session` cookie holding only `user_id`, signed with `itsdangerous` and `SESSION_SECRET` (read when needed, like every other setting), valid 30 days; `HttpOnly`, `SameSite=Lax`, `Secure` when `BASE_URL` is https. Pages send `Cache-Control: no-store`.
 - The access log shows `/login?t=…`, never the token.
 - Every page except `/login` and `/health` requires a session; without one → page "Ask the bot anything in the chat to get a login link."

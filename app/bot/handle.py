@@ -33,11 +33,16 @@ def _channel(message: dict):
     return telegram if message.get("via") == "telegram" else whatsapp
 
 
-def _reply(message: dict, body: str) -> str:
-    """Reply in the app and chat the message came from."""
+def _reply(message: dict, body: str, dashboard_for: User | None = None) -> str:
+    """Reply in the app and chat the message came from. On Telegram, dashboard_for adds a button that logs them in."""
+    button = {"dashboard": _login_link(dashboard_for)} if dashboard_for and _channel(message) is telegram else {}
     if TYPING in message:
         message[TYPING].set()  # before sending, so "typing…" can't come back after the answer
-    return _channel(message).send_text(message.get("chat", message["from"]), body, reply_to=message["id"])
+    return _channel(message).send_text(message.get("chat", message["from"]), body, reply_to=message["id"], **button)
+
+
+def _login_link(user: User) -> str:
+    return f"{env('BASE_URL').rstrip('/')}/login?t={repo.create_login_token(user.id)}"
 
 
 def report_failure(message: dict, e: Exception) -> None:
@@ -151,7 +156,7 @@ def _log(user, message, understood, categories, today, *, source: str, raw: str 
     lines.append(_month_total(user, today))
     if repo.whatsapp_batch_count(user.id) <= HINT_FOR_FIRST:
         lines.append(HINT)
-    reply_id = _reply(message, "\n".join(lines))
+    reply_id = _reply(message, "\n".join(lines), dashboard_for=user)
     repo.set_reply_id(user.id, message["id"], reply_id)
 
 
@@ -171,7 +176,7 @@ def _correct(user, message, fix: gemini.Correction | None, candidates: list[Expe
     if fix.delete:
         repo.delete_expense(user.id, target.id)
         message[SAVED] = True
-        _reply(message, f"🗑️ Removed: {rules.format_inr(target.amount_paise)} {target.label}\n{_month_total(user, today)}")
+        _reply(message, f"🗑️ Removed: {rules.format_inr(target.amount_paise)} {target.label}\n{_month_total(user, today)}", dashboard_for=user)
         return
 
     changes = {}
@@ -196,7 +201,7 @@ def _correct(user, message, fix: gemini.Correction | None, candidates: list[Expe
         return
     fixed = repo.update_expense(user.id, target.id, **changes)
     message[SAVED] = True
-    _reply(message, f"✏️ Fixed: {_line(fixed, today)}\n{_month_total(user, today)}")
+    _reply(message, f"✏️ Fixed: {_line(fixed, today)}\n{_month_total(user, today)}", dashboard_for=user)
 
 
 def _period(name: str, today: date) -> tuple[date, date]:
@@ -229,6 +234,6 @@ def _answer(user, message, query: gemini.Query | None, categories, today) -> Non
         lines.append("Top: " + " · ".join(f"{t.name} {rules.format_inr(t.paise)}" for t in summary.categories[:3]))
     else:
         lines.append(f"Nothing logged in {month_first:%B}" + (" yet." if current else "."))
-    token = repo.create_login_token(user.id)
-    lines.append(f"Dashboard (works once, 15 min): {env('BASE_URL').rstrip('/')}/login?t={token}")
-    _reply(message, "\n".join(lines))
+    if _channel(message) is whatsapp:  # Telegram gets a button instead
+        lines.append(f"Dashboard (works once, 15 min): {_login_link(user)}")
+    _reply(message, "\n".join(lines), dashboard_for=user)

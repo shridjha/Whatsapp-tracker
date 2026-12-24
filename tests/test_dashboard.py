@@ -45,6 +45,16 @@ def test_login_expired_link(db, web):
     assert EXPIRED in web.get(f"/login?t={token}").text
 
 
+def test_login_old_link_opens_the_dashboard_only_when_logged_in(db, web):
+    user = repo.get_or_create_user(OWNER)
+    token = repo.create_login_token(user.id)
+    web.get(f"/login?t={token}")
+    again = web.get(f"/login?t={token}", follow_redirects=False)
+    assert again.status_code == 303 and again.headers["location"] == "/" and "set-cookie" not in again.headers
+    web.post("/logout")
+    assert web.get(f"/login?t={token}", follow_redirects=False).status_code == 400
+
+
 def test_login_pages_need_a_session(db, web):
     r = web.get("/", follow_redirects=False)
     assert r.status_code == 401 and ASK in r.text and 'aria-label="Main"' not in r.text

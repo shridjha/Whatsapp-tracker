@@ -1,4 +1,4 @@
-"""Telegram Bot API calls: the same two functions as whatsapp.py. Tests replace them with fakes.
+"""Telegram Bot API calls: the same two functions as whatsapp.py, plus "typing…" and a button. Tests replace them with fakes.
 
 `python -m app.bot.telegram` tells Telegram where to deliver messages; run it once per BASE_URL or token change.
 """
@@ -38,12 +38,14 @@ def message_id(chat: int, number: int) -> str:
     return f"tg.{env('TELEGRAM_TOKEN').split(':')[0]}.{chat}.{number}"
 
 
-def send_text(to: int, body: str, reply_to: str | None = None) -> str:
-    """Send a text message; returns its id. reply_to quotes the user's message."""
+def send_text(to: int, body: str, reply_to: str | None = None, dashboard: str | None = None) -> str:
+    """Send a text message; returns its id. reply_to quotes the user's message; dashboard is a link for a button."""
     # No preview: Telegram would open the one-time login link to draw it, and use the link up.
     payload = {"chat_id": to, "text": body, "link_preview_options": {"is_disabled": True}}
     if reply_to:
         payload["reply_parameters"] = {"message_id": int(reply_to.split(".")[-1]), "allow_sending_without_reply": True}
+    if dashboard:
+        payload["reply_markup"] = {"inline_keyboard": [[{"text": "📊 Open dashboard", "url": dashboard}]]}
     return message_id(to, _call("sendMessage", payload)["message_id"])
 
 
