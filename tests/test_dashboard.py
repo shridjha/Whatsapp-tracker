@@ -177,7 +177,7 @@ def test_month_past_month_numbers(db, web):
     assert f"{rules.format_inr(average)} a day on average" in page
     assert "Food ₹600 55%" in page and "Rent ₹500 45%" in page
     assert f"{p_last:%-d %b} ₹500" in page  # by-day table lists days with spending
-    assert page.index("Room") < page.index("Groceries")  # recent: newest date first
+    assert "Room" not in page and "Recent" not in page  # single entries are on the Entries page only
 
 
 def test_month_current_month_compares_same_days_of_last_month(db, web):
@@ -201,7 +201,7 @@ def test_month_today_box_shows_today_and_its_categories_biggest_first(db, web, m
     user = login(web)
 
     def box():
-        html = re.search(r'<a class="k-stat" href="#view" data-by-day>.*?</a>', web.get("/").text, re.S)[0]
+        html = re.search(r'<a class="k-stat" href="#view" data-opens="by-day">.*?</a>', web.get("/").text, re.S)[0]
         names = re.search(r'role="img" aria-label="([^"]*)"', html)
         return text(html).strip(), names and names[1], html.count("<svg")
 
@@ -215,16 +215,35 @@ def test_month_today_box_shows_today_and_its_categories_biggest_first(db, web, m
     assert box() == ("Today ₹255 +2 Average ₹511", "Food, Transport, Bills, Health, Shopping", 3)
 
 
+def test_month_lists_are_hidden_until_tapped(db, web):
+    user = login(web)
+    add(user, ("Food", 300, rules.today_ist(), "a"))
+    html = web.get("/").text
+    for key in ("by-category", "by-day"):
+        assert f'<input type="checkbox" name="view" id="{key}" aria-label="{key.replace("-", " ").capitalize()}">' in html  # not checked
+    assert '.k-tabs:not(:has(#by-category:checked)) [data-panel=cats]' in html and 'data-panel="cats"' in html
+    assert '.k-tabs:not(:has(#by-day:checked)) [data-panel=days]{display:none}' in html and 'data-panel="days"' in html
+    assert '<label class="k-ring" for="by-category" data-opens="by-category">' in html  # the ring opens it too
+
+
+def test_month_page_needs_two_database_visits(db, web, monkeypatch):
+    user = login(web)
+    add(user, ("Food", 300, rules.today_ist(), "a"))
+    visits, real = [], repo.transaction
+    monkeypatch.setattr(repo, "transaction", lambda: visits.append(1) or real())
+    assert web.get("/").status_code == 200 and len(visits) == 2
+
+
 def test_month_boxes_open_by_day_and_the_month_before(db, web):
     user = login(web)
     p_first, _ = months_back(1)
     pp_first, _ = months_back(2)
     add(user, ("Food", 200, p_first, "a"), ("Food", 300, rules.today_ist(), "b"))
     now, past = web.get("/").text, web.get(f"/?month={p_first:%Y-%m}").text
-    assert f'<a class="k-stat more" href="/?month={p_first:%Y-%m}">' in now
-    assert f'<a class="k-stat " href="/?month={pp_first:%Y-%m}">' in past  # nothing to compare with
+    assert f'<a class="k-stat" href="/?month={p_first:%Y-%m}">' in now
+    assert f'<a class="k-stat" href="/?month={pp_first:%Y-%m}">' in past
     for html in (now, past):
-        assert 'href="#view" data-by-day' in html and 'id="view"' in html and '[data-by-day]' in html
+        assert 'href="#view" data-opens="by-day"' in html and 'id="view"' in html
     assert ">Today<" in now and ">Today<" not in past
 
 
@@ -266,14 +285,6 @@ def test_month_tiny_change_is_not_shown_as_zero_percent(db, web):
     assert "₹10 Under 1% more than" in text(web.get(f"/?month={p_first:%Y-%m}").text)
 
 
-def test_month_recent_shows_latest_10(db, web):
-    user = login(web)
-    first, _ = months_back(1)
-    add(user, *[("Food", 10 + n, first + timedelta(days=n), f"item{n:02d}") for n in range(12)])
-    page = text(web.get(f"/?month={first:%Y-%m}").text)
-    assert "item11" in page and "item02" in page and "item01" not in page and "item00" not in page
-
-
 @pytest.mark.parametrize("bad", ["abc", "2026-13", "1999-12", "2026-1", "9999-12"])
 def test_month_bad_or_future_month_shows_this_month(db, web, bad):
     login(web)
@@ -309,7 +320,7 @@ def test_month_other_users_data_never_shown(db, web):
     add(other, ("Food", 999, today, "NotMine"))
     add(me, ("Food", 5, today, "Mine"))
     page = text(web.get("/").text)
-    assert "Mine" in page and "NotMine" not in page and "₹999" not in page
+    assert "Spent so far ₹5 Today ₹5" in page and "₹999" not in page and "₹1,004" not in page
 
 
 # --- month view: charts (plain HTML/CSS) ---

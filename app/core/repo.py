@@ -78,6 +78,7 @@ class MonthSummary:
     total: int
     categories: list[CategoryTotal]  # only categories with spend, biggest first
     days: list[tuple[date, int]]  # every day of the month, 0 when nothing was spent
+    day_categories: dict[date, list[tuple[int, int]]]  # (category id, paise), biggest first; only days with spend
 
 
 # --- users ---
@@ -369,15 +370,18 @@ def month_summary(user_id: int, month: str) -> MonthSummary:
             (user_id, first, last),
         ).fetchall()
         cur.row_factory = psycopg.rows.tuple_row
-        per_day = dict(
-            cur.execute(
-                "select spent_on, sum(amount_paise)::bigint from expenses"
-                " where user_id = %s and deleted_at is null and spent_on between %s and %s group by spent_on",
-                (user_id, first, last),
-            ).fetchall()
-        )
-    days = [(first + timedelta(n), per_day.get(first + timedelta(n), 0)) for n in range((last - first).days + 1)]
-    return MonthSummary(month, sum(t.paise for t in categories), categories, days)
+        rows = cur.execute(
+            "select spent_on, category_id, sum(amount_paise)::bigint as paise from expenses"
+            " where user_id = %s and deleted_at is null and spent_on between %s and %s"
+            " group by spent_on, category_id order by paise desc, category_id",
+            (user_id, first, last),
+        ).fetchall()
+    per_day = {}
+    for day, category_id, paise in rows:
+        per_day.setdefault(day, []).append((category_id, paise))
+    month_days = [first + timedelta(n) for n in range((last - first).days + 1)]
+    days = [(day, sum(paise for _, paise in per_day.get(day, []))) for day in month_days]
+    return MonthSummary(month, sum(t.paise for t in categories), categories, days, per_day)
 
 
 # --- dedupe and login tokens ---

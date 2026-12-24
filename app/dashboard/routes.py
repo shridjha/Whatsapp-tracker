@@ -1,6 +1,5 @@
 """Dashboard pages. Login is the one-time link from the bot; the session is a signed 30-day cookie."""
 import math
-from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -209,26 +208,21 @@ def month_view(user_id: int, month: str, today: date) -> dict:
 
     days = today.day if current else last.day
     top_category = max((t.paise for t in summary.categories), default=0)
-    entries, looks = repo.list_expenses(user_id, month), {t.category_id: t for t in summary.categories}
-    spent_today = Counter()  # paise per category id
-    for e in entries:
-        if e.spent_on == today:
-            spent_today[e.category_id] += e.amount_paise
+    looks = {t.category_id: t for t in summary.categories}
+    spent_today = summary.day_categories.get(today, [])
     top_day, top_paise = max(summary.days, key=lambda day: day[1])
     return {
         **month_nav(month, today, "/?"),
         "total": summary.total,
         "change": change,
-        "today_paise": spent_today.total(),
-        "today_categories": [looks[category_id] for category_id, _ in spent_today.most_common()],  # biggest first
+        "today_paise": sum(paise for _, paise in spent_today),
+        "today_categories": [looks[category_id] for category_id, _ in spent_today],  # biggest first
         "average": (summary.total + 50 * days) // (100 * days) * 100,  # whole rupees
         # (total, share %, bar width % of the largest)
         "ring": ring(summary.categories),
         "categories": [(t, _percent(t.paise, summary.total), _bar(t.paise, top_category)) for t in summary.categories],
         **day_chart(summary.days),
         "top_day": top_day, "top_paise": top_paise,
-        "looks": looks,
-        "recent": entries[:10],
     }
 
 

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon, tile, category_icon %}
-{% from "_parts.html" import entry_row, empty %}
+{% from "_parts.html" import empty %}
 {% block title %}{{ title }} · Expenses{% endblock %}
 {% block main %}
 <div class="k-body k-tabs">
@@ -15,18 +15,19 @@
   {% endif %}
 {% else %}
   <section class="k-card k-summary">
-    <figure class="k-ring">
-      <svg viewBox="0 0 300 300" role="img" aria-label="Spending by category, biggest first; the list below has the amounts">
+    <label class="k-ring" for="by-category" data-opens="by-category">
+      <svg viewBox="0 0 300 300" role="img" aria-label="Spending by category, biggest first; &quot;By category&quot; below has the amounts">
         {% for t, path, spot in ring %}<path d="{{ path }}"><title>{{ t.name }}: {{ t.paise | inr }}</title></path>
         {% endfor %}
       </svg>
       {% for t, path, spot in ring %}{% if spot %}<span class="on{% if loop.index <= 4 %} first{% endif %}" style="left: {{ spot[0] }}%; top: {{ spot[1] }}%" aria-hidden="true">{{ category_icon(t, "s") }}</span>{% endif %}
       {% endfor %}
-      <figcaption><span class="small k-muted">Spent{% if current %} so far{% endif %}</span>
-        <span class="{{ 'amount-hero' if (total | inr)|length <= 9 else 'amount-large' }}">{{ total | inr }}</span></figcaption>
-    </figure>
+      <span class="mid"><span class="small k-muted">Spent{% if current %} so far{% endif %}</span>
+        <span class="{{ 'amount-hero' if (total | inr)|length <= 9 else 'amount-large' }}">{{ total | inr }}</span>
+        {{ icon("down", "s") }}</span>
+    </label>
     <div class="k-stats">
-      <a class="k-stat" href="#view" data-by-day>
+      <a class="k-stat" href="#view" data-opens="by-day">
       {% if current %}
         <p class="label">Today</p>
         <p class="amount-large">{{ today_paise | inr }}</p>
@@ -40,7 +41,7 @@
         <p class="amount-large">{{ average | inr }}</p> <p class="small">a day on average</p>
       {% endif %}
       </a>
-      <a class="k-stat {{ change.direction }}" href="{{ base }}month={{ prev_month }}">
+      <a class="k-stat" href="{{ base }}month={{ prev_month }}">
         {% if change.direction %}<p class="amount-large">{{ icon(change.direction, "s") }}{{ change.paise | inr }}</p>{% endif %}
         <p class="small">{{ change.text }}</p>
       </a>
@@ -48,8 +49,8 @@
   </section>
 
   <fieldset class="k-seg" id="view" aria-label="View">
-    <label class="label"><input type="radio" name="view" value="cats" checked>{{ icon("check", "s") }}By category</label>
-    <label class="label"><input type="radio" name="view" value="days">{{ icon("check", "s") }}By day</label>
+    <label class="label"><input type="checkbox" name="view" id="by-category" aria-label="By category">By category{{ icon("down", "s") }}</label>
+    <label class="label"><input type="checkbox" name="view" id="by-day" aria-label="By day">By day{{ icon("down", "s") }}</label>
   </fieldset>
 
   <ul class="k-list" data-panel="cats">
@@ -83,13 +84,6 @@
     {% endfor %}
     </ul>
   </div>
-
-  <section class="k-stack">
-    <div class="k-sec label"><h2 class="label">Recent</h2><a class="k-link" href="/entries?month={{ month }}">All entries</a></div>
-    <ul class="k-list">
-    {% for e in recent %}{% call entry_row(e, looks[e.category_id]) %}{{ e.spent_on.strftime("%-d %b") }}{% endcall %}{% endfor %}
-    </ul>
-  </section>
 {% endif %}
 </div>
 {% endblock %}

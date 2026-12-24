@@ -43,7 +43,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-sans)
 h1,h2,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
 a{color:inherit;text-decoration:none}button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--primary);outline-offset:2px}
-.k-link{display:inline-flex;align-items:center;min-height:48px}.k-link:hover{text-decoration:underline}
 .k-muted{color:var(--muted)}.k-num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .k-icon{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .k-icon.s{width:18px;height:18px}
@@ -68,8 +67,7 @@ a{color:inherit;text-decoration:none}button,input{font:inherit;color:inherit}
 .k-round:not([aria-disabled=true]):is(:active,.k-tapped),.k-chip:is(:active,.k-tapped),.k-nav a:is(:active,.k-tapped) span{background:var(--strong);color:var(--on-strong)}
 .k-nav ul:has(.k-tapped) a:not(.k-tapped) span{background:none;color:inherit}
 a.k-row:is(:active,.k-tapped),.k-edit>summary:active{background:color-mix(in srgb,var(--ink) 14%,transparent)}
-.k-seg label:active,.k-pick :is(label,button):active{opacity:.7}
-.k-link:is(:active,.k-tapped){text-decoration:underline}
+.k-seg label:active,.k-ring:active,.k-pick :is(label,button):active{opacity:.7}
 
 /* a page is on its way: a thin line at the top. Only transform moves, which is light work for a slow phone */
 html::before{content:"";position:fixed;z-index:2;inset:0 0 auto;height:4px;background:var(--primary);transform:scaleX(0);transform-origin:0 0}
@@ -96,37 +94,36 @@ html.k-going::before{transform:scaleX(.92);transition:transform 6s cubic-bezier(
 .k-nav a:hover span{background:var(--soft)}
 .k-nav a[aria-current=page]{color:var(--ink)}.k-nav a[aria-current=page] span{background:var(--strong);color:var(--on-strong)}
 
-/* joined buttons: radio inputs that switch panels already on the page. Filter chips: links that load a new list. */
+/* joined buttons: checkboxes that show and hide panels already on the page, one at a time (_tap.js). Filter chips: links that load a new list. */
 .k-seg{scroll-margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:0;border:0;margin:0}
 .k-seg label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:8px;background:var(--soft);color:var(--on-soft);cursor:pointer}
 .k-seg label:first-child{border-radius:24px 8px 8px 24px}.k-seg label:last-child{border-radius:8px 24px 24px 8px}
-.k-seg label:has(:checked){border-radius:24px;background:var(--primary);color:var(--on-primary)}.k-seg label:not(:has(:checked)) .k-icon{display:none}
+.k-seg label:has(:checked){border-radius:24px;background:var(--primary);color:var(--on-primary)}
+.k-seg label:has(:checked) .k-icon,.k-tabs:has(#by-category:checked) .k-ring .mid .k-icon{transform:rotate(180deg)}
 .k-seg input,.k-pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .k-seg label:has(:focus-visible),.k-pick label:has(:focus-visible){outline:3px solid var(--primary);outline-offset:2px}
 .k-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px;margin:0 -16px;scrollbar-width:none}
 .k-chip{display:flex;align-items:center;gap:8px;min-height:44px;flex:none;padding:0 16px 0 12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);white-space:nowrap}
 .k-chip:hover{background:var(--bar)}.k-chip[aria-current=true]{border-color:transparent;background:var(--strong);color:var(--on-strong)}
-.k-tabs:has(input[value=days]:checked) [data-panel=cats],.k-tabs:has(input[value=cats]:checked) [data-panel=days]{display:none}
+.k-tabs:not(:has(#by-category:checked)) [data-panel=cats],.k-tabs:not(:has(#by-day:checked)) [data-panel=days]{display:none}
 
 /* month summary */
 .k-card{padding:20px;border-radius:28px;background:var(--card)}
 .k-summary{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:16px;padding:20px 16px 16px}
-.k-ring{position:relative;width:290px;max-width:100%}.k-ring>svg{display:block;width:100%;height:auto}
+/* the ring is a label: tapping it opens or closes By category */
+.k-ring{position:relative;display:block;width:290px;max-width:100%;border-radius:50%;cursor:pointer}.k-ring>svg{display:block;width:100%;height:auto}
 .k-ring>svg path{fill:var(--g8);stroke:var(--g8);stroke-width:10;stroke-linejoin:round}
 .k-ring>svg path:nth-child(1){fill:var(--g1);stroke:var(--g1)}.k-ring>svg path:nth-child(2){fill:var(--g2);stroke:var(--g2)}
 .k-ring>svg path:nth-child(3){fill:var(--g3);stroke:var(--g3)}.k-ring>svg path:nth-child(4){fill:var(--g4);stroke:var(--g4)}
 .k-ring>svg path:nth-child(5){fill:var(--g5);stroke:var(--g5)}.k-ring>svg path:nth-child(6){fill:var(--g6);stroke:var(--g6)}
 .k-ring>svg path:nth-child(7){fill:var(--g7);stroke:var(--g7)}
 .k-ring .on{position:absolute;display:grid;transform:translate(-50%,-50%);color:var(--on-g5);pointer-events:none}.k-ring .on.first{color:var(--on-g1)}
-.k-ring figcaption{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.k-ring .mid{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;padding-top:14px;pointer-events:none}.k-ring .mid .k-icon{color:var(--muted)}
 .k-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
 /* both boxes are links: the left one to By day, the right one to the month it compares with */
 .k-stat{display:grid;align-content:center;padding:12px 16px 14px;border-radius:20px;background:var(--soft);color:var(--on-soft)}
-.k-stat.more,.k-stat.less{background:var(--strong);color:var(--on-strong)}
 .k-stat:hover{background:color-mix(in srgb,var(--soft) 90%,var(--on-soft))}
-.k-stat:is(.more,.less):hover{background:color-mix(in srgb,var(--strong) 90%,var(--on-strong))}
 .k-stat:is(:active,.k-tapped){background:color-mix(in srgb,var(--soft) 80%,var(--on-soft))}
-.k-stat:is(.more,.less):is(:active,.k-tapped){background:color-mix(in srgb,var(--strong) 80%,var(--on-strong))}
 .k-stat .on{display:flex;align-items:center;gap:8px;height:20px;margin:4px 0 6px}.k-stat .on .k-icon{width:20px;height:20px}
 .k-stat .small{text-wrap:balance}
 .k-stat .amount-large{display:flex;align-items:center;gap:4px}

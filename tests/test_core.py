@@ -452,6 +452,17 @@ def test_month_summary_totals_categories_and_days(db):
     assert s.days[30] == (date(2026, 12, 31), 5050)
 
 
+def test_month_summary_splits_each_day_by_category_biggest_first(db):
+    a = repo.get_or_create_user("911111111111").id
+    ids = {c.name: c.id for c in repo.list_categories(a)}
+    day = date(2026, 12, 5)
+    repo.add_expenses(a, [repo.NewExpense(ids[c], paise, "x", d, "text") for c, paise, d in
+                          [("Food", 600, day), ("Rent", 1000, day), ("Food", 600, day), ("Food", 50, date(2026, 12, 6))]])
+    s = repo.month_summary(a, "2026-12")
+    assert s.day_categories == {day: [(ids["Food"], 1200), (ids["Rent"], 1000)], date(2026, 12, 6): [(ids["Food"], 50)]}
+    assert dict(s.days)[day] == 2200 and len(s.days) == 31
+
+
 def test_month_summary_empty_month(db):
     a = repo.get_or_create_user("91a").id
     s = repo.month_summary(a, "2028-02")
