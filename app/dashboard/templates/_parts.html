@@ -1,0 +1,18 @@
+{% from "_icons.html" import icon, tile %}
+{# One expense. The caller fills in the second half of its small line: a date, or how it was added. #}
+{% macro entry_row(e, look) %}
+  <li><a class="k-row" href="/entries/{{ e.id }}" aria-label="Edit {{ e.label }}, {{ e.amount_paise | inr }}, {{ e.spent_on.strftime('%-d %b') }}">
+    {{ tile(look) }}
+    <span class="k-lines"><span class="strong">{{ e.label }}</span>
+      <span class="small meta">{{ e.category }} · {{ caller() }}</span></span>
+    <span class="amount k-num">{{ e.amount_paise | inr }}</span>
+  </a></li>
+{% endmacro %}
+{% macro error(id, message) %}<p class="small error-text" id="{{ id }}-error">{{ icon("alert", "s") }}<span>{{ message }}</span></p>{% endmacro %}
+{% macro empty(heading, example) %}
+<div class="k-card k-empty">
+  <h2 class="title">{{ heading }}</h2>
+  {% if example %}<p class="body k-muted">Send the bot a text or a voice note, like this:</p>
+  <p class="k-bubble strong">chai 20</p>{% endif %}
+</div>
+{% endmacro %}

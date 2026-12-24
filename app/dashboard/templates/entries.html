@@ -1,41 +1,28 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon, category_icon %}
+{% from "_parts.html" import entry_row, empty %}
 {% block title %}Entries · {{ title }} · Expenses{% endblock %}
 {% block main %}
-{% include "_months.html" %}
-
-<form method="get" action="/entries" class="filter">
-  <input type="hidden" name="month" value="{{ month }}">
-  <label for="category">Show</label>
-  <select id="category" name="category">
-    <option value="">All categories</option>
-    {% for c in categories %}
-    <option value="{{ c.id }}" {% if c.id == category_id %}selected{% endif %}>{{ c.name }}</option>
-    {% endfor %}
-  </select>
-  <button type="submit" class="secondary">Show</button>
-</form>
-
-<details class="add" {% if errors %}open{% endif %}>
-  <summary>+ Add an expense</summary>
-  <form method="post" action="/entries" class="entry">
-    {% include "_entry_fields.html" %}
-    <button type="submit">Add</button>
-  </form>
-</details>
-
-{% if entries %}
-<p class="muted">{{ entries|length }} entr{{ "y" if entries|length == 1 else "ies" }} · {{ total | inr }}</p>
-<ul class="entries">
-{% for e in entries %}
-  <li>
-    <span class="what">{{ e.label }}</span>
-    <span class="num">{{ e.amount_paise | inr }}</span>
-    <span class="muted">{{ e.spent_on.strftime("%-d %b") }} · {{ e.category }} · {{ sources[e.source] }}</span>
-    <a href="/entries/{{ e.id }}" aria-label="Edit {{ e.label }}, {{ e.spent_on.strftime('%-d %b') }}">Edit</a>
-  </li>
-{% endfor %}
-</ul>
-{% else %}
-<p>Nothing logged in {{ title }}{% if category_id %} in this category{% endif %}.</p>
-{% endif %}
+<div class="k-body">
+  {% include "_months.html" %}
+  <div class="k-stack">
+    <nav class="k-chips" aria-label="Show">
+      <a class="k-chip label" href="/entries?month={{ month }}" {% if not category_id %}aria-current="true"{% endif %}>{% if not category_id %}{{ icon("check", "s") }}{% endif %}All</a>
+      {% for c in categories %}
+      <a class="k-chip label" href="/entries?month={{ month }}&amp;category={{ c.id }}" {% if c.id == category_id %}aria-current="true"{% endif %}>{{ icon("check", "s") if c.id == category_id else category_icon(c, "s") }}{{ c.name }}</a>
+      {% endfor %}
+    </nav>
+    {% if entries %}<p class="small k-muted">{% if category_id %}{{ entries[0].category }} · {% endif %}{{ entries|length }} entr{{ "y" if entries|length == 1 else "ies" }} · {{ total | inr }}</p>{% endif %}
+  </div>
+  {% for day, items in entries|groupby("spent_on")|reverse %}
+  <section class="k-stack">
+    <h2 class="k-sec label"><span>{{ day.strftime("Today, %-d %b") if day == today else day.strftime("%a %-d %b") }}</span> <span class="k-num">{{ items|sum(attribute="amount_paise") | inr }}</span></h2>
+    <ul class="k-list">
+    {% for e in items %}{% call entry_row(e, looks[e.category_id]) %}{{ icon({"text": "chat"}.get(e.source, e.source), "s") }} {{ sources[e.source] }}{% endcall %}{% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  {{ empty("Nothing logged in " ~ month_name ~ (" in this category" if category_id else " yet" if current else ""), current and not category_id) }}
+  {% endfor %}
+</div>
 {% endblock %}

@@ -19,6 +19,11 @@ create unique index if not exists categories_live_name
 create unique index if not exists categories_one_other
   on categories (user_id) where is_other;
 
+-- The category's picture on the dashboard (added 24 Dec 2026): a name from app/dashboard/icons.py, null = picked
+-- from the category's name. The live database also has a `color` column from an earlier design; nothing reads it.
+alter table categories add column if not exists icon text;
+update categories set icon = 'other' where is_other and icon is null;
+
 create table if not exists expenses (
   id            bigint generated always as identity primary key,
   user_id       bigint not null references users (id),

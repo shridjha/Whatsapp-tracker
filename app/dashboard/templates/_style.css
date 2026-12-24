@@ -1,0 +1,170 @@
+/* The dashboard's design system, in the style of Google's Material 3: colours and text styles first, then one
+   block per component. One green for everything. Included into base.html, so a page needs no extra request for it. */
+@font-face{font-family:"Google Sans Flex";font-weight:400 600;font-display:swap;src:url(/static/google-sans-flex-latin.woff2) format("woff2");
+  unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"Google Sans Flex";font-weight:400 600;font-display:swap;src:url(/static/google-sans-flex-latin-ext.woff2) format("woff2");
+  unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:"Noto Sans Devanagari";font-weight:400 700;font-display:swap;src:url(/static/noto-sans-devanagari.woff2) format("woff2");
+  unicode-range:U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A}
+:root{color-scheme:{{ theme or "light dark" }};
+  --bg:#f3f4e9;--card:#ffffff;--bar:#e8e9de;--ink:#1a1c16;--muted:#44483d;--outline:#75796c;--line:#c5c8ba;
+  --primary:#4c662b;--on-primary:#ffffff;--strong:#cdeda3;--on-strong:#354e16;--soft:#dce7c8;--on-soft:#404a33;
+  --danger:#ba1a1a;--danger-field:#ffdad6;--on-danger-field:#93000a;
+  /* the ring's greens, biggest category first; its icons are light on the first four, dark on the rest */
+  --g1:#354e16;--g2:#4c662b;--g3:#5f7a3c;--g4:#73904e;--g5:#88a562;--g6:#9cb975;--g7:#aecb88;--g8:#bfd99c;
+  --on-g1:#ffffff;--on-g5:#1a2e05;
+  --font-sans:"Google Sans Flex", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif}
+/* Dark: the phone's own setting, unless the light/dark button was used. */
+{% if theme != "light" %}{% if not theme %}@media (prefers-color-scheme:dark){{ "{" }}{% endif %}
+:root{
+  --bg:#12140e;--card:#1e201a;--bar:#282b24;--ink:#e2e3d8;--muted:#c5c8ba;--outline:#8f9285;--line:#44483d;
+  --primary:#b1d18a;--on-primary:#1f3701;--strong:#354e16;--on-strong:#cdeda3;--soft:#404a33;--on-soft:#dce7c8;
+  --danger:#ffb4ab;--danger-field:#93000a;--on-danger-field:#ffdad6;
+  --g1:#cdeda3;--g2:#b1d18a;--g3:#99b974;--g4:#829f5e;--g5:#6c884a;--g6:#587238;--g7:#475e29;--g8:#3b501d;
+  --on-g1:#1a2e05;--on-g5:#ffffff;
+}
+:root .k-theme [value=light]{display:grid}:root .k-theme [value=dark]{display:none}
+{% if not theme %}{{ "}" }}{% endif %}{% endif %}
+
+/* text styles */
+.amount-hero{font-size:36px;line-height:44px;font-weight:600;letter-spacing:-0.01em}
+.amount-large{font-size:22px;line-height:28px;font-weight:600}
+.amount,.strong{font-size:16px;line-height:24px;font-weight:500}
+.title{font-size:22px;line-height:28px;font-weight:500}
+.title.big{font-size:28px;line-height:36px}
+.body{font-size:16px;line-height:24px;font-weight:400}
+.label{font-size:14px;line-height:20px;font-weight:600}
+.small{font-size:14px;line-height:20px;font-weight:400}
+.tiny{font-size:13px;line-height:16px;font-weight:500}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:16px;line-height:24px;-webkit-font-smoothing:antialiased}
+h1,h2,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
+a{color:inherit;text-decoration:none}button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.k-link{display:inline-flex;align-items:center;min-height:48px}.k-link:hover{text-decoration:underline}
+.k-muted{color:var(--muted)}.k-num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.k-icon{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.k-icon.s{width:18px;height:18px}
+.k-letter{font-size:20px;line-height:1;font-weight:600}.k-letter.s{font-size:15px}
+.k-tile{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--soft);color:var(--on-soft)}
+
+/* buttons */
+.k-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:12px 24px;border:0;border-radius:28px;background:var(--primary);color:var(--on-primary);cursor:pointer;overflow-wrap:anywhere}
+.k-btn:hover,.k-add:hover{background:color-mix(in srgb,var(--primary) 90%,var(--on-primary))}
+.k-btn.secondary{background:var(--soft);color:var(--on-soft)}.k-btn.secondary:hover{background:color-mix(in srgb,var(--soft) 90%,var(--on-soft))}
+.k-btn.danger{background:none;color:var(--danger)}.k-btn.danger:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.k-btn.wide{width:100%}
+.k-round{width:48px;height:48px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
+.k-round:hover{background:var(--bar)}.k-round[aria-disabled=true]{background:none;opacity:.38;cursor:default}
+.k-theme [value=light]{display:none}
+.k-add{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:18px;background:var(--primary);color:var(--on-primary)}
+
+/* page: one column; the padding keeps its end clear of the navigation bar */
+.k-page{max-width:720px;margin:0 auto;padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+.k-body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:0 16px}
+.k-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.k-sec{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px;color:var(--primary)}
+
+/* page header */
+.k-head{display:flex;align-items:center;gap:4px;min-height:64px;margin:0 -12px -8px}
+.k-head h1{flex:1;min-width:0;overflow-wrap:anywhere}.k-head .big{padding-left:12px}.k-head.center{justify-content:center}
+/* as wide as the longest month, so the arrows stay under your thumb as the months go by */
+.k-head.center h1{flex:none;min-width:8.6em;text-align:center;white-space:nowrap}
+
+/* navigation: solid and fixed to the bottom edge, so content scrolls away under it, never beside it */
+.k-nav{position:fixed;z-index:1;inset:auto 0 0;display:flex;align-items:center;gap:8px;padding:12px max(16px,calc(50% - 240px)) calc(12px + env(safe-area-inset-bottom,0px)) max(8px,calc(50% - 240px));background:var(--bar)}
+.k-nav ul{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.k-nav li a{display:grid;justify-items:center;gap:4px;padding:4px 0;border-radius:16px;color:var(--muted)}
+.k-nav li span{display:grid;place-items:center;width:60px;height:32px;border-radius:16px}
+.k-nav a:hover span{background:var(--soft)}
+.k-nav a[aria-current=page]{color:var(--ink)}.k-nav a[aria-current=page] span{background:var(--strong);color:var(--on-strong)}
+
+/* joined buttons: radio inputs that switch panels already on the page. Filter chips: links that load a new list. */
+.k-seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:0;border:0;margin:0}
+.k-seg label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:8px;background:var(--soft);color:var(--on-soft);cursor:pointer}
+.k-seg label:first-child{border-radius:24px 8px 8px 24px}.k-seg label:last-child{border-radius:8px 24px 24px 8px}
+.k-seg label:has(:checked){border-radius:24px;background:var(--primary);color:var(--on-primary)}.k-seg label:not(:has(:checked)) .k-icon{display:none}
+.k-seg input,.k-pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.k-seg label:has(:focus-visible),.k-pick label:has(:focus-visible){outline:3px solid var(--primary);outline-offset:2px}
+.k-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px;margin:0 -16px;scrollbar-width:none}
+.k-chip{display:flex;align-items:center;gap:8px;min-height:44px;flex:none;padding:0 16px 0 12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);white-space:nowrap}
+.k-chip:hover{background:var(--bar)}.k-chip[aria-current=true]{border-color:transparent;background:var(--strong);color:var(--on-strong)}
+.k-tabs:has(input[value=days]:checked) [data-panel=cats],.k-tabs:has(input[value=cats]:checked) [data-panel=days]{display:none}
+
+/* month summary */
+.k-card{padding:20px;border-radius:28px;background:var(--card)}
+.k-summary{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:16px;padding:20px 16px 16px}
+.k-ring{position:relative;width:290px;max-width:100%}.k-ring>svg{display:block;width:100%;height:auto}
+.k-ring>svg path{fill:var(--g8);stroke:var(--g8);stroke-width:10;stroke-linejoin:round}
+.k-ring>svg path:nth-child(1){fill:var(--g1);stroke:var(--g1)}.k-ring>svg path:nth-child(2){fill:var(--g2);stroke:var(--g2)}
+.k-ring>svg path:nth-child(3){fill:var(--g3);stroke:var(--g3)}.k-ring>svg path:nth-child(4){fill:var(--g4);stroke:var(--g4)}
+.k-ring>svg path:nth-child(5){fill:var(--g5);stroke:var(--g5)}.k-ring>svg path:nth-child(6){fill:var(--g6);stroke:var(--g6)}
+.k-ring>svg path:nth-child(7){fill:var(--g7);stroke:var(--g7)}
+.k-ring .on{position:absolute;display:grid;transform:translate(-50%,-50%);color:var(--on-g5);pointer-events:none}.k-ring .on.first{color:var(--on-g1)}
+.k-ring figcaption{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.k-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.k-stat{padding:12px 16px 14px;border-radius:20px;background:var(--soft);color:var(--on-soft)}
+.k-stat.more,.k-stat.less{background:var(--strong);color:var(--on-strong)}
+.k-stat .small{text-wrap:balance}
+.k-stat .amount-large{display:flex;align-items:center;gap:4px}
+
+/* lists: each row is its own piece, the group's outer corners are rounder */
+.k-list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.k-list>li{border-radius:4px;background:var(--card)}
+.k-list>li:first-child{border-top-left-radius:20px;border-top-right-radius:20px}
+.k-list>li:last-child{border-bottom-left-radius:20px;border-bottom-right-radius:20px}
+.k-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 16px;min-height:72px;padding:10px 16px}
+a.k-row,.k-edit,.k-edit>summary{border-radius:inherit}a.k-row:hover,.k-edit>summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.k-row .share{min-width:88px}.k-row.two{grid-template-columns:minmax(0,1fr) auto;min-height:52px}
+.k-lines>*{display:block}.k-row .strong,.k-pick label,.k-pick button{overflow-wrap:anywhere}
+.k-row .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;color:var(--muted)}
+/* how much of the biggest category this one is: filled part, the rest, and a dot at the end */
+.k-bar{display:flex;gap:4px;height:8px;margin-top:8px;overflow:hidden}
+.k-bar i{flex:none;border-radius:4px;background:var(--primary)}
+.k-bar::after{content:"";flex:1;border-radius:4px;background:radial-gradient(circle at calc(100% - 4px) 50%,var(--primary) 2px,transparent 2.5px) var(--soft)}
+
+/* spending by day */
+.k-days{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:12px}
+.k-days li{flex:1;min-width:0;border-radius:4px;background:var(--soft)}.k-days li.top{background:var(--primary)}
+.k-axis{display:flex;gap:3px;padding-top:8px;color:var(--muted)}.k-axis span{flex:1;min-width:0;white-space:nowrap}
+
+/* forms: the label sits on the box's top edge; --on is the colour behind it */
+.k-form{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.k-field{position:relative;border:0;margin:0;padding:0;min-width:0}.k-field legend{padding:0 4px 8px;color:var(--primary)}
+.k-field>label{position:absolute;z-index:1;left:12px;top:-9px;padding:0 4px;background:var(--on,var(--bg));color:var(--muted);font-size:13px;line-height:18px;font-weight:400}
+.k-field>input{display:block;width:100%;min-height:56px;padding:0 16px;border:1px solid var(--outline);border-radius:12px;background:none}
+.k-field input::placeholder{color:var(--muted);opacity:1}
+.k-field>input:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.k-field.bad>input{border:2px solid var(--danger)}.k-field.bad>label{color:var(--danger)}
+.error-text{display:flex;gap:6px;padding:6px 4px 0;color:var(--danger)}
+.k-source{display:flex;gap:6px;color:var(--muted);overflow-wrap:anywhere}
+.k-money{padding:12px 20px 14px;border-radius:20px;background:var(--strong);color:var(--on-strong)}
+.k-money>div{display:flex;font-size:40px;line-height:48px;font-weight:600}
+.k-money input{flex:1;width:100%;min-width:0;padding:0;border:0;background:none}.k-money input::placeholder{color:inherit;opacity:.6}
+.k-money:has(input:focus-visible){outline:3px solid var(--primary);outline-offset:2px}.k-money input:focus-visible{outline:0}
+.k-money.bad{box-shadow:inset 0 0 0 2px var(--danger)}
+.k-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.k-pick label{position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:6px;min-height:84px;padding:10px 4px;border-radius:20px;background:var(--card);text-align:center;cursor:pointer}
+.k-pick label:hover{background:var(--soft)}
+.k-pick label:has(:checked){border-radius:36px;background:var(--primary);color:var(--on-primary)}
+/* a grid of buttons instead of radios: one tap chooses and saves */
+.k-pick.icons{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:16px 4px}
+.k-pick button{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:6px;padding:0;border:0;background:none;text-align:center;cursor:pointer}
+.k-pick button .k-tile{width:64px;height:64px;border-radius:20px}.k-pick button:hover .k-tile{background:var(--strong);color:var(--on-strong)}
+.k-pick [aria-pressed=true] .k-tile,.k-pick [aria-pressed=true]:hover .k-tile{border-radius:50%;background:var(--primary);color:var(--on-primary)}
+
+/* notices */
+.k-notice{display:flex;gap:16px;padding:16px 20px;border-radius:20px;background:var(--soft);color:var(--on-soft)}
+.k-notice.error{background:var(--danger-field);color:var(--on-danger-field)}
+
+/* message pages and empty months */
+.k-empty{display:grid;justify-items:center;gap:12px;padding:32px 24px;text-align:center;text-wrap:balance}
+.k-message{padding-top:16px}
+.k-bubble{max-width:100%;padding:10px 18px;border-radius:20px 20px 4px 20px;background:var(--strong);color:var(--on-strong)}
+
+/* editing a category in place */
+.k-edit>summary{list-style:none;cursor:pointer}.k-edit>summary::-webkit-details-marker{display:none}
+.k-open{display:flex;align-items:center;gap:4px}.k-edit[open] .turn{transform:rotate(180deg)}
+.k-edit .inner{--on:var(--card);display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px}
+.k-inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}

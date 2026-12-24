@@ -5,7 +5,7 @@ import pytest
 from app.core import repo
 from tests.conftest import OWNER, login
 
-EXPIRED = "This link has expired or was already used."
+EXPIRED = "It has expired or was already used."
 ASK = "Ask the bot anything in the chat to get a login link."
 
 
@@ -21,7 +21,8 @@ def test_login_link_works_once(db, web):
     assert "httponly" in cookie and "samesite=lax" in cookie and "secure" in cookie and "max-age=2592000" in cookie
     assert token not in r.headers["set-cookie"]
     page = web.get("/")
-    assert page.status_code == 200 and "Log out" in page.text and ASK not in page.text
+    assert page.status_code == 200 and 'aria-label="Main"' in page.text and ASK not in page.text
+    assert "Log out" in web.get("/categories").text
 
     web.cookies.clear()
     again = web.get(f"/login?t={token}", follow_redirects=False)
@@ -46,7 +47,7 @@ def test_login_expired_link(db, web):
 
 def test_login_pages_need_a_session(db, web):
     r = web.get("/", follow_redirects=False)
-    assert r.status_code == 401 and ASK in r.text and "Log out" not in r.text
+    assert r.status_code == 401 and ASK in r.text and 'aria-label="Main"' not in r.text
 
 
 def test_login_forged_or_tampered_cookie_is_refused(db, web):
@@ -147,6 +148,7 @@ def add(user, *rows):
 
 def text(html: str) -> str:
     """Page text without tags, spaces squeezed, so tests read like what you see."""
+    html = re.sub(r"<style>.*?</style>", " ", html, flags=re.S)
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
 
 
@@ -158,8 +160,8 @@ def test_month_past_month_numbers(db, web):
         ("Food", 600, p_first, "Groceries"), ("Rent", 500, p_last, "Room"))
     page = text(web.get(f"/?month={p_first:%Y-%m}").text)
     assert f"{p_first:%B %Y}" in page
-    assert "₹1,100 spent" in page
-    assert f"▲ ₹100 (+10%) vs {pp_first:%B}" in page
+    assert "Spent ₹1,100" in page
+    assert f"₹100 10% more than {pp_first:%B}" in page
     average = (110000 + 50 * p_last.day) // (100 * p_last.day) * 100
     assert f"{rules.format_inr(average)} a day on average" in page
     assert "Food ₹600 55%" in page and "Rent ₹500 45%" in page
@@ -173,11 +175,11 @@ def test_month_current_month_compares_same_days_of_last_month(db, web):
     p_first, p_last = months_back(1)
     add(user, ("Food", 600, p_first, "Early"), ("Rent", 500, p_last, "Late"), ("Food", 300, today, "Now"))
     page = text(web.get("/").text)
-    assert "₹300 spent so far" in page
+    assert "Spent so far ₹300" in page
     if today.day >= p_last.day:
-        assert f"▼ ₹800 (−73%) vs {p_first:%B}" in page
+        assert f"₹800 73% less than {p_first:%B}" in page
     else:
-        assert f"▼ ₹300 (−50%) vs 1–{today.day} {p_first:%B}" in page
+        assert f"₹300 50% less than 1–\u2060{today.day} {p_first:%B}" in page
     average = (30000 + 50 * today.day) // (100 * today.day) * 100
     assert f"{rules.format_inr(average)} a day on average" in page
 
@@ -192,10 +194,32 @@ def test_month_change_when_last_month_empty_or_same(db, web):
     assert f"Same as {pp_first:%B}" in text(web.get(f"/?month={p_first:%Y-%m}").text)
 
 
+def test_month_long_total_gets_smaller_text_so_it_fits_the_ring(db, web):
+    user = login(web)
+    today = rules.today_ist()
+    add(user, ("Rent", 999999, today, "a"))
+    assert '<span class="amount-hero">₹9,99,999</span>' in web.get("/").text
+    repo.add_expenses(user.id, [repo.NewExpense(cat_id(user, "Food"), 50, "b", today, "text")])
+    html = web.get("/").text
+    assert '<span class="amount-large">₹9,99,999.50</span>' in html
+    assert "Food ₹0.50 under 1%" in text(html)
+
+
 def test_month_empty_month(db, web):
     login(web)
+    today = rules.today_ist()
     page = text(web.get("/").text)
-    assert "₹0 spent so far" in page and "Nothing logged" in page
+    assert f"Nothing logged in {today:%B} yet" in page and "chai 20" in page
+    past = text(web.get(f"/?month={months_back(1)[0]:%Y-%m}").text)
+    assert f"Nothing logged in {months_back(1)[0]:%B}" in past and "chai 20" not in past
+
+
+def test_month_tiny_change_is_not_shown_as_zero_percent(db, web):
+    user = login(web)
+    p_first, _ = months_back(1)
+    pp_first, _ = months_back(2)
+    add(user, ("Rent", 30000, pp_first, "a"), ("Rent", 30010, p_first, "b"))
+    assert "₹10 Under 1% more than" in text(web.get(f"/?month={p_first:%Y-%m}").text)
 
 
 def test_month_recent_shows_latest_10(db, web):
@@ -220,6 +244,7 @@ def test_month_future_month_shows_this_month_and_no_next_link(db, web):
     r = web.get(f"/?month={nxt:%Y-%m}")
     assert f"{today:%B %Y}" in text(r.text)
     assert f"?month={nxt:%Y-%m}" not in r.text
+    assert 'aria-disabled="true" aria-label="Next month"' in r.text  # greyed out, so the arrows read as a pair
     prev, _ = months_back(1)
     assert f'href="/?month={prev:%Y-%m}"' in r.text
 
@@ -283,6 +308,198 @@ def test_chart_page_has_no_scripts_and_charts_are_labelled(db, web):
     assert 'role="img" aria-label="Spending by day' in html
 
 
+# --- ring and category colours ---
+
+
+def ring_angles(slices) -> list[tuple[float, float]]:
+    """Start and end angle of each slice's outer edge, clockwise from the top."""
+    import math
+
+    out = []
+    for _, path, _ in slices:
+        (x1, y1), (x2, y2) = [map(float, p) for p in re.findall(r"[M ]([\d.]+) ([\d.]+)(?=[AL])", path)[:2]]
+        out.append(tuple(math.atan2(x - 150, 150 - y) % (2 * math.pi) for x, y in ((x1, y1), (x2, y2))))
+    return out
+
+
+def totals(*paise: int) -> list[repo.CategoryTotal]:
+    return [repo.CategoryTotal(n, f"c{n}", p) for n, p in enumerate(paise, 1)]
+
+
+@pytest.mark.parametrize("paise", [
+    (60000, 40000), (2000, 858000, 1200000, 10000, 6000), (1, 1, 1, 99999999, 1, 1, 1, 1), (500,) * 20,
+])
+def test_ring_slices_are_visible_and_never_overlap(paise):
+    from app.dashboard.routes import ring
+
+    angles = ring_angles(ring(totals(*paise)))
+    assert len(angles) == len(paise)
+    end = 0.0
+    for start, stop in angles:
+        assert end < start < stop
+        end = stop
+
+
+def test_ring_one_category_goes_all_the_way_round():
+    from app.dashboard.routes import ring
+
+    [(start, stop)] = ring_angles(ring(totals(2000)))
+    assert start < 0.1 and stop > 6.1
+
+
+def test_ring_puts_an_icon_only_where_it_fits(db, web):
+    from app.dashboard.routes import ring
+
+    assert [spot is not None for _, _, spot in ring(totals(1200000, 858000, 2000))] == [True, True, False]
+    assert ring(totals(2000))[0][2] == (50.0, 92.33)  # one category: its middle is at the bottom
+
+    user = login(web)
+    repo.add_category(user.id, "Zumba")
+    add(user, ("Transport", 20, rules.today_ist(), "Bus"), ("Food", 5000, rules.today_ist(), "Party"),
+        ("Zumba", 9000, rules.today_ist(), "Class"))
+    html = web.get("/").text
+    assert re.findall(r"<path [^>]*><title>(\w+)", html) == ["Zumba", "Food", "Transport"]  # biggest first
+    on_ring = re.findall(r'<span class="on first".*?</span>', html)
+    assert len(on_ring) == 2 and ">Z<" in on_ring[0] and "<svg" in on_ring[1]
+
+
+def saved_icon(user, name: str) -> str | None:
+    return next(c.icon for c in repo.list_categories(user.id) if c.name == name)
+
+
+def test_category_keeps_its_icon_when_renamed(db, web):
+    user = login(web)
+    repo.rename_category(user.id, cat_id(user, "Transport"), "Office")
+    assert saved_icon(user, "Office") == "transport"
+
+
+@pytest.mark.parametrize("name, icon", [
+    ("Gym", "gym"), ("Petrol & CNG", "petrol"), ("Movies", "entertainment"), ("Groceries", "groceries"),
+    ("दूध", "milk"), ("सब्ज़ी", "groceries"), ("My dog's food", "food"), ("Zumba", None), ("🎁", None),
+])
+def test_icon_guess(name, icon):
+    from app.dashboard import icons
+
+    assert icons.guess(name) == icon
+
+
+@pytest.mark.parametrize("name, letter", [("zumba", "Z"), ("ज़ुम्बा", "ज़ु"), ("🎉 zumba", "Z"), ("🎁", "🎁"), ("3D prints", "3")])
+def test_first_letter(name, letter):
+    from app.dashboard import icons
+
+    assert icons.letter(name) == letter
+
+
+def test_icon_words_belong_to_one_icon():
+    from app.dashboard import icons
+
+    words = [w for _, ws in icons.ICONS.values() for w in ws.split()]
+    assert len(words) == len(set(words))
+    assert {n.lower() for n in repo.DEFAULT_CATEGORIES} <= set(icons.ICONS)
+
+
+def test_category_shows_guessed_icon_or_letter(db, web):
+    from app.dashboard import icons
+
+    user = login(web)
+    repo.add_category(user.id, "Gym")
+    repo.add_category(user.id, "Zumba")
+    html = web.get("/categories").text
+    assert icons.DRAWINGS["gym"] in html and '<span class="k-letter " aria-hidden="true">Z</span>' in html
+
+
+def test_change_icon(db, web):
+    from app.dashboard import icons
+
+    user = login(web)
+    zumba = repo.add_category(user.id, "Zumba").id
+    assert f'href="/categories/{zumba}/icon"' in web.get("/categories").text
+    html = web.get(f"/categories/{zumba}/icon").text
+    assert html.count('name="icon"') == len(icons.ICONS) + 1
+    assert re.findall(r'value="(\w*)" aria-pressed="true"', html) == [""]  # automatic
+    r = web.post(f"/categories/{zumba}/icon", data={"icon": "music"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/categories"
+    assert saved_icon(user, "Zumba") == "music"
+    assert re.findall(r'value="(\w*)" aria-pressed="true"', web.get(f"/categories/{zumba}/icon").text) == ["music"]
+    web.post(f"/categories/{zumba}/icon", data={"icon": ""})
+    assert saved_icon(user, "Zumba") is None
+
+
+def test_change_icon_refused(db, web):
+    user = login(web)
+    food, other = cat_id(user, "Food"), cat_id(user, "Other")
+    theirs = cat_id(repo.get_or_create_user("919800000000"), "Food")
+    for cid in (other, theirs, 999999):
+        assert web.get(f"/categories/{cid}/icon").status_code == 404
+        assert web.post(f"/categories/{cid}/icon", data={"icon": "gym"}).status_code == 404
+    for bad in ("nope", "other", "<b>"):
+        assert web.post(f"/categories/{food}/icon", data={"icon": bad}).status_code == 404
+    assert saved_icon(user, "Food") == "food" and saved_icon(user, "Other") == "other"
+    web.cookies.clear()
+    assert web.get(f"/categories/{food}/icon").status_code == 401
+    assert web.post(f"/categories/{food}/icon", data={"icon": "gym"}).status_code == 401
+    assert saved_icon(user, "Food") == "food"
+
+
+def test_schema_upgrade_keeps_the_icons_people_chose(db, web):
+    from app.core.db import connect
+    from app.dashboard import icons
+    from tests.conftest import apply_schema
+
+    user = login(web)
+    with connect() as conn:
+        conn.execute("alter table categories drop column icon")
+    apply_schema()
+    assert saved_icon(user, "Other") == "other" and saved_icon(user, "Food") is None
+    assert all(icons.guess(n) == n.lower() for n in repo.DEFAULT_CATEGORIES)  # so they look the same without one
+    web.post(f"/categories/{cat_id(user, 'Food')}/icon", data={"icon": "milk"})
+    apply_schema()
+    assert saved_icon(user, "Food") == "milk" and saved_icon(user, "Rent") is None
+
+
+def test_fonts_are_served_without_a_login_and_nothing_comes_from_other_sites(db, web):
+    html = web.get("/").text  # logged out
+    fonts = re.findall(r"url\(([^)]+)\)", html)
+    assert len(fonts) == 3
+    for url in fonts:
+        assert url.startswith("/static/") and web.get(url).status_code == 200
+    assert "https://" not in html and "http://" not in html
+
+
+# --- light and dark ---
+
+
+DARK_PAGE = "--bg:#12140e"
+FOLLOWS_PHONE = "@media (prefers-color-scheme:dark){"
+
+
+def test_theme_follows_the_phone_until_the_button_is_used(db, web):
+    user = login(web)
+    add(user, ("Food", 20, rules.today_ist(), "Chai"))
+    html = web.get("/").text
+    assert FOLLOWS_PHONE in html and DARK_PAGE in html and "color-scheme:light dark" in html
+    assert "/theme" not in html and 'aria-label="Switch to dark mode"' in web.get("/categories").text
+
+    r = web.post("/theme", data={"theme": "dark"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/categories"
+    for page in ("/", "/entries", "/entries/new", "/categories"):
+        html = web.get(page).text
+        assert FOLLOWS_PHONE not in html and DARK_PAGE in html and "color-scheme:dark" in html
+
+    web.post("/theme", data={"theme": "light"})
+    html = web.get("/").text
+    assert FOLLOWS_PHONE not in html and DARK_PAGE not in html and "color-scheme:light;" in html
+
+
+def test_theme_odd_values_are_ignored(db, web):
+    login(web)
+    r = web.post("/theme", data={"theme": "}</style>"}, follow_redirects=False)
+    assert r.status_code == 303 and "set-cookie" not in r.headers
+    web.cookies.set("theme", "}</style>", domain="testserver")
+    html = web.get("/").text
+    assert FOLLOWS_PHONE in html and html.count("</style>") == 1
+
+
 # --- entries: list, add, edit, delete ---
 
 from tests.test_core import count  # noqa: E402
@@ -318,7 +535,7 @@ def test_entries_category_filter(db, web):
     today = rules.today_ist()
     add(user, ("Food", 20, today, "Chai"), ("Transport", 230, today, "Uber"))
     page = text(web.get(f"/entries?category={cat_id(user, 'Food')}").text)
-    assert "Chai" in page and "Uber" not in page and "1 entry · ₹20" in page
+    assert "Chai" in page and "Uber" not in page and "Food · 1 entry · ₹20" in page
     page = text(web.get("/entries?category=abc").text)  # a bad filter shows everything
     assert "Chai" in page and "Uber" in page
 
@@ -329,6 +546,41 @@ def test_entries_other_users_never_listed(db, web):
     add(other, ("Food", 999, rules.today_ist(), "NotMine"))
     page = text(web.get(f"/entries?category={cat_id(other, 'Food')}").text)
     assert "NotMine" not in page
+
+
+def test_entries_filter_links_keep_the_month(db, web):
+    user = login(web)
+    first, _ = months_back(1)
+    food = cat_id(user, "Food")
+    html = web.get(f"/entries?month={first:%Y-%m}&category={food}").text
+    assert f'href="/entries?month={first:%Y-%m}&amp;category={food}" aria-current="true"' in html
+    assert html.count('aria-current="true"') == 1
+
+
+def test_entries_are_grouped_by_day_with_totals(db, web):
+    user = login(web)
+    first, last = months_back(1)
+    add(user, ("Food", 20, last, "Chai"), ("Food", 100, last, "Lunch"), ("Rent", 500, first, "Room"))
+    page = text(web.get(f"/entries?month={first:%Y-%m}").text)
+    assert f"{last:%a %-d %b} ₹120" in page and f"{first:%a %-d %b} ₹500" in page
+    assert page.index("Lunch") < page.index("Chai") < page.index("Room")
+
+
+def test_entries_add_page(db, web):
+    assert web.get("/entries/new").status_code == 401
+    user = login(web)
+    html = web.get("/entries/new").text
+    assert f'value="{rules.today_ist().isoformat()}"' in html and 'action="/entries"' in html
+    assert html.count('type="radio"') == len(repo.list_categories(user.id)) and " checked" not in html
+
+
+def test_entries_error_sits_on_its_field_and_choices_stay(db, web):
+    user = login(web)
+    rent = cat_id(user, "Rent")
+    html = web.post("/entries", data=form(user, amount="abc", category_id=str(rent))).text
+    assert "Nothing was saved" in html and html.count('aria-invalid="true"') == 1
+    assert re.search(r'id="amount"[^>]*aria-describedby="amount-error"', html) and 'id="amount-error"' in html
+    assert re.search(rf'value="{rent}" required checked', html)
 
 
 def test_entries_empty_month(db, web):
@@ -344,7 +596,7 @@ def test_entries_add(db, web):
     assert r.status_code == 303 and r.headers["location"] == f"/entries?month={p_first:%Y-%m}"
     [e] = repo.list_expenses(user.id, f"{p_first:%Y-%m}")
     assert (e.label, e.amount_paise, e.category, e.spent_on, e.source) == ("Groceries", 125050, "Food", p_first, "dashboard")
-    assert "₹1,250.50 spent" in text(web.get(f"/?month={p_first:%Y-%m}").text)
+    assert "Spent ₹1,250.50" in text(web.get(f"/?month={p_first:%Y-%m}").text)
 
 
 @pytest.mark.parametrize("field, value, error", [
@@ -406,7 +658,7 @@ def test_entries_delete(db, web):
     r = web.post(f"/entries/{e.id}/delete", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/entries?month={today:%Y-%m}"
     assert "Chai" not in text(web.get("/entries").text)
-    assert "₹0 spent so far" in text(web.get("/").text)
+    assert "Nothing logged" in text(web.get("/").text)
     assert web.post(f"/entries/{e.id}/delete").status_code == 404
     assert web.get(f"/entries/{e.id}").status_code == 404
 

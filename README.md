@@ -4,7 +4,7 @@
 
 It runs on Telegram today, on free hosting. WhatsApp support is built in too, and switches on by adding its keys.
 
-<img src="docs/dashboard.png" alt="Dashboard for one month: total spent, spending by category and by day, and recent entries" width="360">
+<img src="docs/dashboard.png" alt="Dashboard for one month: a ring with the total spent, the change from last month, and spending by category" width="360">
 
 *The expenses in this picture are made up.*
 

@@ -1,6 +1,6 @@
 # Spec: dashboard — V1
 
-Status: proposed (revised 18 Dec: budgets removed; charts in plain HTML/CSS)
+Status: built (revised 18 Dec: budgets removed; revised 24 Dec: new design in the style of Google's Material 3, all in one green, with a category ring)
 Module of [capability-map.md](capability-map.md). Depends on [core](SPEC-core.md).
 
 ## Objective
@@ -11,37 +11,47 @@ Covers PRD: user stories 6–8; F7–F10; Privacy requirements.
 
 ## Login and Session (F7)
 
-- `GET /login?t=<token>`: `redeem_login_token`. Success → set session cookie, redirect to `/`. Failure → page "This link has expired or was already used. Ask the bot anything in the chat for a new link." (same message for every failure).
+- `GET /login?t=<token>`: `redeem_login_token`. Success → set session cookie, redirect to `/`. Failure → page "This link no longer works. It has expired or was already used. Ask the bot anything in the chat for a new link." (same message for every failure).
 - Session: a `session` cookie holding only `user_id`, signed with `itsdangerous` and `SESSION_SECRET` (read when needed, like every other setting), valid 30 days; `HttpOnly`, `SameSite=Lax`, `Secure` when `BASE_URL` is https. Pages send `Cache-Control: no-store`.
 - The access log shows `/login?t=…`, never the token.
 - Every page except `/login` and `/health` requires a session; without one → page "Ask the bot anything in the chat to get a login link."
 - `POST /logout` clears the session.
 
+## Look
+
+- One stylesheet, `templates/_style.css`: colour variables and text sizes first, then one block per component. Dark colours follow the phone's own setting until the light/dark button (top of Categories) is used; `POST /theme` keeps that choice in a `theme` cookie for a year, in that browser only.
+- One green for everything; red only for errors and delete. Categories have no colour of their own (decided 24 Dec): the ring uses eight greens by size, the biggest category standing out most, so a category's green can change from month to month. The live database still has a `categories.color` column from an earlier design; nothing reads it.
+- Every category has a line icon: the one saved in `categories.icon`, else a guess from the words in its name (English, Hinglish, Hindi), else its first letter. Drawings and words are in `app/dashboard/icons.py`. Other is always three dots.
+- Fonts (Google Sans Flex, Noto Sans Devanagari for Hindi) are served from `/static`, never from another site.
+- Colour is never the only sign: names, amounts and icons are always next to it.
+
 ## Pages
 
-All pages take `?month=YYYY-MM` (default: current IST month) and have previous/next month links.
+Month and Entries take `?month=YYYY-MM` (default: current IST month) and have previous/next month links. A bar at the bottom links Month, Entries, Categories and the add form.
 
 ### `GET /` — Month view (F8, story 7)
 
-- Total spent; change vs last month (₹ and %; "Nothing logged in <last month> to compare" when it is 0; for the running month, against the same days of last month, e.g. "vs 1–18 November", so a half month isn't compared with a whole one); daily average in whole rupees (total ÷ days elapsed for the current month, ÷ days in month for past months).
+- Total spent; change vs last month (₹ and %; "Nothing logged in <last month> to compare" when it is 0; for the running month, against the same days of last month, e.g. "6% more than 1–18 November", so a half month isn't compared with a whole one); daily average in whole rupees (total ÷ days elapsed for the current month, ÷ days in month for past months).
 - `?month=` outside 2000 up to this month, or malformed, shows this month.
-- Category breakdown: ranked bars, largest first, each row with the category, amount and share % (decided 18 Dec: bars compare better than a doughnut).
-- Daily trend: bar chart, one bar per day of the month; the table under it (folded away) lists only days with spending.
+- Ring around the total: one slice per category, biggest first, with the category's icon where it fits; very small ones are drawn wide enough to see (decided 24 Dec; the bars below stay, because they compare better).
+- "By category" tab: ranked bars, largest first, each row with the category, amount and share %, linking to that category's entries.
+- "By day" tab: bar chart, one bar per day of the month; the list under it has only days with spending.
 - Recent entries: latest 10 of that month, linking to the entries page.
-- Charts are plain HTML and CSS (no chart library, no scripts, nothing from a CDN); every number is also in text, so they work with screen readers.
+- Charts are plain HTML, CSS and SVG drawn on the server (no chart library, no scripts, nothing from a CDN); every number is also in text, so they work with screen readers.
 
 ### `GET /entries` — Entries (F9, story 8)
 
-- List of the month's entries, newest date first: date, label, amount, category, source; optional `?category=<id>` filter.
-- `POST /entries` add (date, label, amount in rupees, category); `source = dashboard`.
-- `POST /entries/{id}` edit any of those four fields.
+- List of the month's entries, newest date first, grouped by day with each day's total: label, amount, category, source; a row of links filters by category (`?category=<id>`).
+- `GET /entries/new` empty add form with today's date; `POST /entries` add (date, label, amount in rupees, category); `source = dashboard`.
+- `GET /entries/{id}` edit form, with what you wrote or said; `POST /entries/{id}` edit any of those four fields.
 - `POST /entries/{id}/delete` soft delete, after a browser `confirm()` prompt.
-- Amount through `rules.to_paise`; invalid input re-shows the form with an error, nothing saved.
+- Amount through `rules.to_paise`; invalid input re-shows the form with the error under its field, nothing saved.
 
 ### `GET /categories` — Categories (F10)
 
 - List of your categories with this month's spend in each.
 - `POST /categories` add; `POST /categories/{id}/rename`; `POST /categories/{id}/delete` after `confirm()`, explaining entries move to Other.
+- `GET /categories/{id}/icon` — a page of icons; tapping one saves it (`POST`, `icon=<name>`, empty for automatic) and goes back to the list. Not for Other (404).
 - "Other" shows no delete button and the route refuses it.
 
 ## Rules
@@ -49,7 +59,7 @@ All pages take `?month=YYYY-MM` (default: current IST month) and have previous/n
 - `user_id` comes only from the session, never from the URL or form.
 - An entry or category id of another user → 404.
 - After every POST, redirect back to the page (post/redirect/get).
-- Plain HTML forms, readable on a phone (single column under 600 px), labels on every input.
+- Plain HTML forms, readable on a phone (one column, at most 720 px wide), labels on every input.
 - `# shortcut:` no CSRF token; `SameSite=Lax` blocks cross-site POSTs in current browsers. Add tokens before the public launch.
 
 ## Testing (`tests/test_dashboard.py`)

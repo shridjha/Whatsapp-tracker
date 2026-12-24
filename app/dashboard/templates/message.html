@@ -1,4 +1,8 @@
 {% extends "base.html" %}
+{% block title %}{{ heading }} · Expenses{% endblock %}
 {% block main %}
-<p>{{ message }}</p>
+<div class="k-body k-message"><div class="k-card k-empty">
+  <h1 class="title">{{ heading }}</h1>
+  <p class="body k-muted">{{ message }}</p>
+</div></div>
 {% endblock %}

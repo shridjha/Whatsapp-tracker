@@ -1,81 +1,27 @@
+{% from "_icons.html" import icon -%}
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% block title %}Expenses{% endblock %}</title>
 <style>
-  :root { color-scheme: light dark; --line: #8884; --muted: #666; --accent: #1a7f5a;
-          --series: #257de0; --track: #efefef; --baseline: #c2c2c2; --on-accent: #fff; }
-  @media (prefers-color-scheme: dark) {
-    :root { --muted: #9c9c9c; --accent: #53c556; --series: #338ced; --track: #2a2a2a; --baseline: #474747; --on-accent: #0b0b0b; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0 auto; max-width: 720px; padding: 16px; font: 16px/1.5 system-ui, -apple-system, sans-serif; }
-  nav { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
-  nav a, nav button { color: var(--accent); font: inherit; text-decoration: none; padding: 8px 0; }
-  nav a[aria-current="page"] { font-weight: 600; text-decoration: underline; }
-  nav form { margin-left: auto; }
-  button { cursor: pointer; background: none; border: 0; }
-  .muted { color: var(--muted); }
-  table { width: 100%; border-collapse: collapse; margin: 8px 0 24px; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  nav.months { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  nav.months h1 { font-size: 1.25rem; margin: 0; text-align: center; }
-  nav.months a { color: var(--accent); text-decoration: none; padding: 8px 0; white-space: nowrap; }
-  .summary p { margin: 4px 0; }
-  .summary .big { font-size: 1.75rem; font-weight: 600; }
-  h2 { font-size: 1.1rem; margin: 24px 0 4px; }
-  summary { cursor: pointer; margin: 8px 0; color: var(--accent); padding: 8px 0; }
-  ul.bars { list-style: none; padding: 0; margin: 8px 0 24px; }
-  ul.bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 0; }
-  ul.bars .track { grid-column: 1 / -1; height: 8px; }
-  ul.bars .fill { display: block; height: 100%; background: var(--series); border-radius: 0 4px 4px 0; }
-  ol.columns { display: flex; align-items: flex-end; gap: 2px; height: 120px; margin: 8px 0 0; padding: 0;
-               list-style: none; border-bottom: 1px solid var(--baseline); }
-  ol.columns li { flex: 1; background: var(--series); border-radius: 4px 4px 0 0; min-width: 0; }
-  .axis { display: flex; gap: 2px; font-size: 0.75rem; color: var(--muted); }
-  .axis span { flex: 1; min-width: 0; overflow: visible; white-space: nowrap; }
-  a { color: var(--accent); }
-  a.tap { display: inline-block; padding: 10px 0; }  /* tap target at least 24px */
-  form.entry label, form.filter label { display: block; margin: 12px 0 4px; font-weight: 600; }
-  input, select { font: inherit; font-size: 16px; width: 100%; padding: 10px; border: 1px solid var(--line);
-                  border-radius: 8px; background: transparent; color: inherit; }
-  form.entry button, form.delete button, form.filter button { margin-top: 16px; padding: 10px 20px; border-radius: 8px;
-                  background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; }
-  form.entry a { margin-left: 16px; }
-  button.secondary { background: transparent !important; color: var(--accent) !important; border: 1px solid var(--accent) !important; }
-  button.danger { background: transparent !important; color: #dc3c3d !important; border: 1px solid #dc3c3d !important; }
-  form.delete { margin-top: 32px; border-top: 1px solid var(--line); }
-  form.filter { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: end; margin: 8px 0; }
-  form.filter label { grid-column: 1 / -1; }
-  form.filter button { margin-top: 0; }
-  details.add { margin: 8px 0 16px; }
-  .errors { border: 1px solid #dc3c3d; border-radius: 8px; padding: 4px 12px; margin: 8px 0; }
-  ul.entries { list-style: none; padding: 0; margin: 0; }
-  ul.entries li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  ul.entries .num { text-align: right; font-variant-numeric: tabular-nums; }
-  ul.entries a { text-align: right; padding: 4px 0; }
-  ul.categories { list-style: none; padding: 0; margin: 24px 0 0; }
-  ul.categories li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  ul.categories .num { text-align: right; font-variant-numeric: tabular-nums; }
-  ul.categories details { grid-column: 1 / -1; }
-  ul.categories summary { margin: 4px 0 0; padding: 4px 0; font-size: 0.9rem; }
-  ul.categories form.delete { margin-top: 16px; }
+{% include "_style.css" %}
 </style>
 </head>
 <body>
-{% if logged_in %}
-<nav aria-label="Main">
-  <a href="/" {% if page == "month" %}aria-current="page"{% endif %}>Month</a>
-  <a href="/entries" {% if page == "entries" %}aria-current="page"{% endif %}>Entries</a>
-  <a href="/categories" {% if page == "categories" %}aria-current="page"{% endif %}>Categories</a>
-  <form method="post" action="/logout"><button type="submit">Log out</button></form>
-</nav>
-{% endif %}
-<main>
+<main class="k-page">
 {% block main %}{% endblock %}
 </main>
+{% if logged_in %}{% block nav %}
+<nav class="k-nav" aria-label="Main">
+  <ul>
+  {% for key, href, name in [("month", "/", "Month"), ("entries", "/entries", "Entries"), ("categories", "/categories", "Categories")] %}
+    <li><a class="tiny" href="{{ href }}" {% if page == key %}aria-current="page"{% endif %}><span>{{ icon(key) }}</span>{{ name }}</a></li>
+  {% endfor %}
+  </ul>
+  <a class="k-add" href="/entries/new" aria-label="Add an expense">{{ icon("plus") }}</a>
+</nav>
+{% endblock %}{% endif %}
 </body>
 </html>

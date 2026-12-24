@@ -1,7 +1,9 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.bot import webhook
 from app.dashboard import routes as dashboard
@@ -41,6 +43,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(webhook.router)
 app.include_router(dashboard.router)
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "dashboard" / "static"))  # fonts only: no login
 
 
 @app.get("/health")

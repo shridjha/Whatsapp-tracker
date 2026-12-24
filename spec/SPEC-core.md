@@ -14,7 +14,7 @@ Covers PRD: F3 (fixed category list, "Other"), F10 data rules, F11 defaults, F12
 | Table | Columns | Rules |
 |---|---|---|
 | `users` | `id`, `phone` (unique, digits with country code), `created_at` | |
-| `categories` | `id`, `user_id`, `name`, `is_other` (bool), `deleted_at` | Unique `(user_id, lower(name))` among non-deleted rows. Exactly one `is_other` per user. |
+| `categories` | `id`, `user_id`, `name`, `is_other` (bool), `deleted_at`, `icon` (its picture on the dashboard) | Unique `(user_id, lower(name))` among non-deleted rows. Exactly one `is_other` per user. |
 | `expenses` | `id`, `user_id`, `category_id`, `amount_paise` (int, > 0), `label`, `spent_on` (date, IST), `source` (`text`/`voice`/`dashboard`), `raw_message`, `transcript`, `wa_message_id` (the user's message), `reply_wa_id` (the bot's confirmation), `created_at`, `updated_at`, `deleted_at` | Index on `(user_id, spent_on)` and on `reply_wa_id` |
 | `processed_messages` | `wa_message_id` (PK), `user_id`, `created_at` | Dedupe of WhatsApp redeliveries |
 | `login_tokens` | `token_hash` (PK, sha256 hex), `user_id`, `expires_at`, `used_at` | Raw token is never stored |
@@ -30,7 +30,7 @@ Every repo function takes `user_id` first, except the ones that find the user.
 - `is_allowed(phone) -> bool` — phone is in `ALLOWED_NUMBERS`.
 - `get_or_create_user(phone) -> User` — new users get the default categories: Food, Groceries, Transport, Rent, Shopping, Bills, Entertainment, Health, Other (Other has `is_other = true`).
 - `mark_processed(wa_message_id, user_id) -> bool` — `insert ... on conflict do nothing`; true only the first time.
-- `list_categories(user_id)`; `add_category`, `rename_category`, `delete_category`.
+- `list_categories(user_id)`; `add_category`, `rename_category`, `set_category_icon`, `delete_category`.
 - `add_expenses(user_id, items) -> list[Expense]` — all items in one transaction.
 - `set_reply_id(user_id, wa_message_id, reply_wa_id)` — record the bot's confirmation id on a batch.
 - `batch_by_reply(user_id, reply_wa_id) -> list[Expense]` — live expenses of the batch the user replied to.

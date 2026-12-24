@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, category_icon %}
+{% from "_parts.html" import error %}
+{% block title %}{{ "Edit " ~ expense.label if expense else "Add an expense" }} · Expenses{% endblock %}
+{% block nav %}{% endblock %}
+{% block main %}
+<div class="k-body">
+  <div class="k-head">
+    <a class="k-round" href="/entries{% if expense %}?month={{ expense.spent_on.strftime('%Y-%m') }}{% endif %}" aria-label="Back to entries">{{ icon("left") }}</a>
+    <h1 class="title">{{ "Edit" if expense else "Add" }} entry</h1>
+  </div>
+  {% if expense %}
+  <p class="small k-source">
+    {% if expense.transcript %}{{ icon("voice", "s") }}<span>Heard: “{{ expense.transcript }}”</span>
+    {% elif expense.raw_message %}{{ icon("chat", "s") }}<span>You wrote: “{{ expense.raw_message }}”</span>
+    {% elif expense.source == "dashboard" %}{{ icon("dashboard", "s") }}<span>Added on the dashboard</span>
+    {% else %}{{ icon("chat", "s") }}<span>Added in the chat</span>{% endif %}
+  </p>
+  {% endif %}
+  {% if errors %}
+  <div class="k-notice error" role="alert">{{ icon("alert") }}<div><p class="strong">Nothing was saved</p><p class="small">Fix what is marked below, then save again.</p></div></div>
+  {% endif %}
+
+  <form method="post" action="/entries{% if expense %}/{{ expense.id }}{% endif %}" class="k-form">
+    {% macro state(name) %}{% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% endmacro %}
+    <div>
+      <div class="k-money {% if errors.amount %}bad{% endif %}"><label class="label" for="amount">Amount</label>
+        <div><span aria-hidden="true">₹</span><input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" value="{{ values.amount }}" placeholder="20" required {{ state("amount") }}></div></div>
+      {% if errors.amount %}{{ error("amount", errors.amount) }}{% endif %}
+    </div>
+    <fieldset class="k-field" {{ state("category_id") }}>
+      <legend class="label">Category</legend>
+      <div class="k-pick">
+      {% for c in categories %}
+        <label class="tiny"><input type="radio" name="category_id" value="{{ c.id }}" required {% if values.category_id == c.id|string %}checked{% endif %}>{{ category_icon(c) }}{{ c.name }}</label>
+      {% endfor %}
+      </div>
+      {% if errors.category_id %}{{ error("category_id", errors.category_id) }}{% endif %}
+    </fieldset>
+    <div class="k-field {% if errors.label %}bad{% endif %}">
+      <label for="label">What</label>
+      <input id="label" name="label" type="text" value="{{ values.label }}" maxlength="{{ max_label }}" placeholder="Chai" required {{ state("label") }}>
+      {% if errors.label %}{{ error("label", errors.label) }}{% endif %}
+    </div>
+    <div class="k-field {% if errors.spent_on %}bad{% endif %}">
+      <label for="spent_on">Date</label>
+      <input id="spent_on" name="spent_on" type="date" value="{{ values.spent_on }}" min="2000-01-01" max="{{ today }}" required {{ state("spent_on") }}>
+      {% if errors.spent_on %}{{ error("spent_on", errors.spent_on) }}{% endif %}
+    </div>
+    <button type="submit" class="k-btn wide strong">Save</button>
+  </form>
+  {% if expense %}
+  <form method="post" action="/entries/{{ expense.id }}/delete"
+        onsubmit="return confirm('Delete this entry? It will no longer count in your totals.')">
+    <button type="submit" class="k-btn danger wide strong">{{ icon("trash") }}Delete entry</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

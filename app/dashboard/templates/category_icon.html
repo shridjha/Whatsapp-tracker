@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, svg, category_icon %}
+{% block title %}Icon for {{ category.name }} · Expenses{% endblock %}
+{% block nav %}{% endblock %}
+{% macro option(value, label, drawing) %}
+<button class="tiny" name="icon" value="{{ value }}" {% if (category.icon or "") == value %}aria-pressed="true"{% endif %}><span class="k-tile">{{ drawing }}</span>{{ label }}</button>
+{% endmacro %}
+{% block main %}
+<div class="k-body">
+  <div class="k-head">
+    <a class="k-round" href="/categories" aria-label="Back to categories">{{ icon("left") }}</a>
+    <h1 class="title">Icon for {{ category.name }}</h1>
+  </div>
+  <p class="small k-muted">Tap one to use it. Automatic picks one from the name, or shows its first letter.</p>
+  <form method="post" action="/categories/{{ category.id }}/icon" class="k-pick icons">
+    {{ option("", "Automatic", category_icon({"name": category.name})) }}
+    {% for name in names %}{{ option(name, name|capitalize, svg(drawings[name])) }}{% endfor %}
+  </form>
+</div>
+{% endblock %}

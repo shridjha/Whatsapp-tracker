@@ -1,41 +1,53 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon, tile %}
+{% from "_parts.html" import error as error_text %}
 {% block title %}Categories · Expenses{% endblock %}
 {% block main %}
-<h1>Categories</h1>
-<p class="muted">The bot sorts each expense into one of these. Amounts are for {{ month_title }}.</p>
-
-<form method="post" action="/categories" class="entry">
-  {% if error and error_for is none %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
-  <label for="new-name">New category</label>
-  <input id="new-name" name="name" type="text" maxlength="{{ max_name }}" placeholder="Gym" required
-         value="{{ typed if error_for is none else '' }}">
-  <button type="submit">Add</button>
+{% macro name_form(id, action, label, button, value, message, placeholder="") %}
+<form method="post" action="{{ action }}">
+  <div class="k-inline">
+    <div class="k-field {% if message %}bad{% endif %}">
+      <label for="{{ id }}">{{ label }}</label>
+      <input id="{{ id }}" name="name" type="text" maxlength="{{ max_name }}" placeholder="{{ placeholder }}" required value="{{ value }}" {% if message %}aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
+    </div>
+    <button type="submit" class="k-btn strong">{{ button }}</button>
+  </div>
+  {% if message %}<div role="alert">{{ error_text(id, message) }}</div>{% endif %}
 </form>
+{% endmacro %}
+<div class="k-body">
+  <div class="k-head">
+    <h1 class="title big">Categories</h1>
+    {# Both buttons are on the page; the stylesheet shows the one that switches away from the current look. #}
+    <form method="post" action="/theme" class="k-theme">
+      <button class="k-round" name="theme" value="dark" aria-label="Switch to dark mode" title="Dark mode">{{ icon("moon") }}</button>
+      <button class="k-round" name="theme" value="light" aria-label="Switch to light mode" title="Light mode">{{ icon("sun") }}</button>
+    </form>
+    <form method="post" action="/logout"><button type="submit" class="k-round" aria-label="Log out" title="Log out">{{ icon("logout") }}</button></form>
+  </div>
+  <p class="small k-muted">The bot sorts each expense into one of these. Amounts are for {{ month_title }}.</p>
+  <div style="padding-top: 8px">{{ name_form("new-name", "/categories", "New category", "Add", typed if error_for is none else "", error if error_for is none else none, "Gym") }}</div>
 
-<ul class="categories">
-{% for c in categories %}
-  <li>
-    <span class="name">{{ c.name }}</span>
-    <span class="num">{{ spent.get(c.id, 0) | inr }}</span>
-    <details {% if error_for == c.id %}open{% endif %}>
-      <summary aria-label="{% if c.is_other %}Rename{% else %}Rename or delete{% endif %} {{ c.name }}">{% if c.is_other %}Rename{% else %}Rename or delete{% endif %}</summary>
-      {% if error_for == c.id %}<p class="errors" role="alert">{{ error }}</p>{% endif %}
-      <form method="post" action="/categories/{{ c.id }}/rename" class="entry">
-        <label for="name-{{ c.id }}">New name</label>
-        <input id="name-{{ c.id }}" name="name" type="text" maxlength="{{ max_name }}" required
-               value="{{ typed if error_for == c.id and typed else c.name }}">
-        <button type="submit">Rename</button>
-      </form>
-      {% if c.is_other %}
-      <p class="muted">Expenses that fit no other category go here, so it can't be deleted.</p>
-      {% else %}
-      <form method="post" action="/categories/{{ c.id }}/delete" class="delete"
-            onsubmit='return confirm({{ ("Delete " ~ c.name ~ "? Its expenses move to Other.")|tojson }})'>
-        <button type="submit" class="danger">Delete {{ c.name }}</button>
-      </form>
-      {% endif %}
-    </details>
-  </li>
-{% endfor %}
-</ul>
+  <ul class="k-list">
+  {% for c in categories %}
+    {% set failed = error_for == c.id %}
+    <li><details class="k-edit" {% if failed %}open{% endif %}>
+      <summary class="k-row">{{ tile(c) }}<span class="strong">{{ c.name }}</span>
+        <span class="amount k-num k-open">{{ spent.get(c.id, 0) | inr }}{{ icon("down", "turn") }}</span></summary>
+      <div class="inner">
+        {{ name_form("name-%d"|format(c.id), "/categories/%d/rename"|format(c.id), "New name", "Rename", typed if failed and typed else c.name, error if failed else none) }}
+        {% if c.is_other %}
+        <p class="small k-muted">Expenses that fit no other category go here, so it can't be deleted.</p>
+        {% else %}
+        <a class="k-btn secondary wide strong" href="/categories/{{ c.id }}/icon">Change icon</a>
+        <form method="post" action="/categories/{{ c.id }}/delete" class="delete"
+              onsubmit='return confirm({{ ("Delete " ~ c.name ~ "? Its expenses move to Other.")|tojson }})'>
+          <button type="submit" class="k-btn danger wide strong">{{ icon("trash") }}Delete {{ c.name }}</button>
+        </form>
+        {% endif %}
+      </div>
+    </details></li>
+  {% endfor %}
+  </ul>
+</div>
 {% endblock %}

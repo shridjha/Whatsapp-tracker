@@ -1,5 +1,7 @@
-<nav class="months" aria-label="Months">
-  <a href="{{ base }}month={{ prev_month }}">‹ Previous</a>
-  <h1>{{ title }}</h1>
-  {% if next_month %}<a href="{{ base }}month={{ next_month }}">Next ›</a>{% else %}<span></span>{% endif %}
-</nav>
+{% from "_icons.html" import icon %}
+<div class="k-head center">
+  <a class="k-round" href="{{ base }}month={{ prev_month }}" aria-label="Previous month">{{ icon("left") }}</a>
+  <h1 class="title">{{ title }}</h1>
+  {% if next_month %}<a class="k-round" href="{{ base }}month={{ next_month }}" aria-label="Next month">{{ icon("right") }}</a>
+  {% else %}<span class="k-round" role="link" aria-disabled="true" aria-label="Next month">{{ icon("right") }}</span>{% endif %}
+</div>

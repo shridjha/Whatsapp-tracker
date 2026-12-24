@@ -34,6 +34,7 @@ class Category:
     id: int
     name: str
     is_other: bool
+    icon: str | None = None  # None: the dashboard picks one from the name
 
 
 @dataclass
@@ -68,6 +69,7 @@ class CategoryTotal:
     category_id: int
     name: str
     paise: int
+    icon: str | None = None
 
 
 @dataclass
@@ -102,8 +104,9 @@ def get_or_create_user(phone: str) -> User:
         ).fetchone()
         if row:
             cur.executemany(
-                "insert into categories (user_id, name, is_other) values (%s, %s, %s)",
-                [(row[0], name, False) for name in DEFAULT_CATEGORIES] + [(row[0], OTHER, True)],
+                "insert into categories (user_id, name, is_other, icon) values (%s, %s, %s, %s)",
+                [(row[0], name, False, name.lower()) for name in DEFAULT_CATEGORIES]
+                + [(row[0], OTHER, True, OTHER.lower())],
             )
             return User(row[0], phone)
         cur.row_factory = class_row(User)
@@ -111,6 +114,8 @@ def get_or_create_user(phone: str) -> User:
 
 
 # --- categories ---
+
+_CATEGORY = "id, name, is_other, icon"
 
 
 def _clean_name(name: str) -> str:
@@ -126,8 +131,7 @@ def list_categories(user_id: int) -> list[Category]:
     with transaction() as cur:
         cur.row_factory = class_row(Category)
         return cur.execute(
-            "select id, name, is_other from categories"
-            " where user_id = %s and deleted_at is null order by is_other, id",
+            f"select {_CATEGORY} from categories where user_id = %s and deleted_at is null order by is_other, id",
             (user_id,),
         ).fetchall()
 
@@ -138,7 +142,7 @@ def add_category(user_id: int, name: str) -> Category:
         with transaction() as cur:
             cur.row_factory = class_row(Category)
             return cur.execute(
-                "insert into categories (user_id, name) values (%s, %s) returning id, name, is_other",
+                f"insert into categories (user_id, name) values (%s, %s) returning {_CATEGORY}",
                 (user_id, name),
             ).fetchone()
     except UniqueViolation:
@@ -152,7 +156,7 @@ def rename_category(user_id: int, category_id: int, name: str) -> Category:
             cur.row_factory = class_row(Category)
             cat = cur.execute(
                 "update categories set name = %s"
-                " where id = %s and user_id = %s and deleted_at is null returning id, name, is_other",
+                f" where id = %s and user_id = %s and deleted_at is null returning {_CATEGORY}",
                 (name, category_id, user_id),
             ).fetchone()
     except UniqueViolation:
@@ -160,6 +164,18 @@ def rename_category(user_id: int, category_id: int, name: str) -> Category:
     if cat is None:
         raise NotFound(category_id)
     return cat
+
+
+def set_category_icon(user_id: int, category_id: int, icon: str | None) -> None:
+    """None goes back to picking from the name."""
+    with transaction() as cur:
+        cur.execute(
+            "update categories set icon = %s"
+            " where id = %s and user_id = %s and deleted_at is null and not is_other",
+            (icon, category_id, user_id),
+        )
+        if cur.rowcount == 0:
+            raise NotFound(category_id)
 
 
 def delete_category(user_id: int, category_id: int) -> None:
@@ -346,10 +362,10 @@ def month_summary(user_id: int, month: str) -> MonthSummary:
     with transaction() as cur:
         cur.row_factory = class_row(CategoryTotal)
         categories = cur.execute(
-            "select c.id as category_id, c.name, sum(e.amount_paise)::bigint as paise"
+            "select c.id as category_id, c.name, c.icon, sum(e.amount_paise)::bigint as paise"
             " from expenses e join categories c on c.id = e.category_id"
             " where e.user_id = %s and e.deleted_at is null and e.spent_on between %s and %s"
-            " group by c.id, c.name order by paise desc, c.name",
+            " group by c.id order by paise desc, c.name",
             (user_id, first, last),
         ).fetchall()
         cur.row_factory = psycopg.rows.tuple_row
