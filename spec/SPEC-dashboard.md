@@ -23,7 +23,7 @@ Covers PRD: user stories 6–8; F7–F10; Privacy requirements.
 - One green for everything; red only for errors and delete. Categories have no colour of their own (decided 24 Dec): the ring uses eight greens by size, the biggest category standing out most, so a category's green can change from month to month. The live database still has a `categories.color` column from an earlier design; nothing reads it.
 - Every category has a line icon: the one saved in `categories.icon`, else a guess from the words in its name (English, Hinglish, Hindi), else its first letter. Drawings and words are in `app/dashboard/icons.py`. Other is always three dots.
 - Fonts (Google Sans Flex, Noto Sans Devanagari for Hindi) are served from `/static`, never from another site, and kept by the browser for a year: a changed font needs a new file name.
-- A tap shows at once: a pressed colour instead of the browser's blue box and, when it opens a page, a thin line at the top until the page comes. `_tap.js` (inline, the only script) does this; every page works without it. No page transitions, preloading or animation library: the owner's phone is a budget one.
+- A tap shows at once: a pressed colour instead of the browser's blue box and, when it opens a page, a thin line at the top until the page comes. `_tap.js` (inline, the only script) does this, and switches to "By day" from the box on Month; every page works without it (that box then only scrolls to the tabs). No page transitions, preloading or animation library: the owner's phone is a budget one.
 - Colour is never the only sign: names, amounts and icons are always next to it.
 
 ## Pages
@@ -33,6 +33,7 @@ Month and Entries take `?month=YYYY-MM` (default: current IST month) and have pr
 ### `GET /` — Month view (F8, story 7)
 
 - Total spent; change vs last month (₹ and %; "Nothing logged in <last month> to compare" when it is 0; for the running month, against the same days of last month, e.g. "6% more than 1–18 November", so a half month isn't compared with a whole one); daily average in whole rupees (total ÷ days elapsed for the current month, ÷ days in month for past months).
+- Two boxes under the ring, both links. Left, this month: today's total, an icon per category spent on today (biggest first; from the fifth on, three icons and "+2"), "Nothing yet" on ₹0, and the daily average; past months: only the average. It switches to the "By day" tab and scrolls to it, without loading a page. Right: the change vs last month; it opens that month.
 - `?month=` outside 2000 up to this month, or malformed, shows this month.
 - Ring around the total: one slice per category, biggest first, with the category's icon where it fits; very small ones are drawn wide enough to see (decided 24 Dec; the bars below stay, because they compare better).
 - "By category" tab: ranked bars, largest first, each row with the category, amount and share %, linking to that category's entries.

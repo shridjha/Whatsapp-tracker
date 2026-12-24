@@ -26,15 +26,28 @@
         <span class="{{ 'amount-hero' if (total | inr)|length <= 9 else 'amount-large' }}">{{ total | inr }}</span></figcaption>
     </figure>
     <div class="k-stats">
-      <div class="k-stat {{ change.direction }}">
+      <a class="k-stat" href="#view" data-by-day>
+      {% if current %}
+        <p class="label">Today</p>
+        <p class="amount-large">{{ today_paise | inr }}</p>
+        {% if today_categories %}{% set shown = 4 if today_categories|length <= 4 else 3 %}
+        <p class="on" role="img" aria-label="{{ today_categories | map(attribute='name') | join(', ') }}">
+          {%- for t in today_categories[:shown] %}{{ category_icon(t, "s") }}{% endfor %}
+          {%- if today_categories|length > shown %}<span class="label">+{{ today_categories|length - shown }}</span>{% endif %}</p>
+        {% else %}<p class="on small">Nothing yet</p>{% endif %}
+        <p class="small">Average {{ average | inr }}</p>
+      {% else %}
+        <p class="amount-large">{{ average | inr }}</p> <p class="small">a day on average</p>
+      {% endif %}
+      </a>
+      <a class="k-stat {{ change.direction }}" href="{{ base }}month={{ prev_month }}">
         {% if change.direction %}<p class="amount-large">{{ icon(change.direction, "s") }}{{ change.paise | inr }}</p>{% endif %}
         <p class="small">{{ change.text }}</p>
-      </div>
-      <div class="k-stat"><p class="amount-large">{{ average | inr }}</p> <p class="small">a day on average</p></div>
+      </a>
     </div>
   </section>
 
-  <fieldset class="k-seg" aria-label="View">
+  <fieldset class="k-seg" id="view" aria-label="View">
     <label class="label"><input type="radio" name="view" value="cats" checked>{{ icon("check", "s") }}By category</label>
     <label class="label"><input type="radio" name="view" value="days">{{ icon("check", "s") }}By day</label>
   </fieldset>

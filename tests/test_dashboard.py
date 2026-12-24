@@ -192,7 +192,40 @@ def test_month_current_month_compares_same_days_of_last_month(db, web):
     else:
         assert f"₹300 50% less than 1–\u2060{today.day} {p_first:%B}" in page
     average = (30000 + 50 * today.day) // (100 * today.day) * 100
-    assert f"{rules.format_inr(average)} a day on average" in page
+    assert f"Today ₹300 Average {rules.format_inr(average)}" in page and "a day on average" not in page
+
+
+def test_month_today_box_shows_today_and_its_categories_biggest_first(db, web, monkeypatch):
+    today = date(2026, 12, 24)
+    monkeypatch.setattr(rules, "today_ist", lambda: today)
+    user = login(web)
+
+    def box():
+        html = re.search(r'<a class="k-stat" href="#view" data-by-day>.*?</a>', web.get("/").text, re.S)[0]
+        names = re.search(r'role="img" aria-label="([^"]*)"', html)
+        return text(html).strip(), names and names[1], html.count("<svg")
+
+    add(user, ("Rent", 12000, today - timedelta(days=1), "Room"))
+    assert box() == ("Today ₹0 Nothing yet Average ₹500", None, 0)
+    add(user, ("Food", 60, today, "Lunch"), ("Transport", 100, today, "Auto"), ("Food", 60, today, "Dinner"))
+    assert box() == ("Today ₹220 Average ₹509", "Food, Transport", 2)
+    add(user, ("Bills", 20, today, "a"), ("Health", 10, today, "b"))
+    assert box() == ("Today ₹250 Average ₹510", "Food, Transport, Bills, Health", 4)  # four still fit
+    add(user, ("Shopping", 5, today, "c"))
+    assert box() == ("Today ₹255 +2 Average ₹511", "Food, Transport, Bills, Health, Shopping", 3)
+
+
+def test_month_boxes_open_by_day_and_the_month_before(db, web):
+    user = login(web)
+    p_first, _ = months_back(1)
+    pp_first, _ = months_back(2)
+    add(user, ("Food", 200, p_first, "a"), ("Food", 300, rules.today_ist(), "b"))
+    now, past = web.get("/").text, web.get(f"/?month={p_first:%Y-%m}").text
+    assert f'<a class="k-stat more" href="/?month={p_first:%Y-%m}">' in now
+    assert f'<a class="k-stat " href="/?month={pp_first:%Y-%m}">' in past  # nothing to compare with
+    for html in (now, past):
+        assert 'href="#view" data-by-day' in html and 'id="view"' in html and '[data-by-day]' in html
+    assert ">Today<" in now and ">Today<" not in past
 
 
 def test_month_change_when_last_month_empty_or_same(db, web):
