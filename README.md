@@ -29,6 +29,18 @@ It runs on Telegram today, on free hosting. WhatsApp support is built in too, an
 - Mistakes are fixed by replying in the chat, or on the dashboard.
 - The dashboard opens with a one-time link from the bot, so there is no password.
 
+## The dashboard
+
+| Spending by day | Every entry | Fix a mistake |
+|---|---|---|
+| <img src="docs/screen-by-day.jpg" alt="By day: a bar chart of December with the highest day marked, and each day's total below" width="240"> | <img src="docs/screen-entries.jpg" alt="Entries: a list grouped by day, each with its category, amount and whether it came from chat or voice" width="240"> | <img src="docs/screen-edit.jpg" alt="Edit entry: the amount, category, name and date of one expense, with Save and Delete" width="240"> |
+
+| Your own categories | An icon for each | Dark mode |
+|---|---|---|
+| <img src="docs/screen-categories.jpg" alt="Categories: each category with this month's total, and a box to add a new one" width="240"> | <img src="docs/screen-icons.jpg" alt="Icon for Food: a grid of icons to choose from" width="240"> | <img src="docs/screen-dark.jpg" alt="The month page in dark mode" width="240"> |
+
+*Real screens of the app, filled with made-up expenses.*
+
 ## How it works
 
 ```mermaid
