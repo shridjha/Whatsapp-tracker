@@ -16,6 +16,7 @@ It runs on Telegram today, on free hosting. WhatsApp support is built in too, an
 | 🎙️ "kal auto mein dedh sau lage" | 🎙️ Heard: "kal auto mein dedh sau lage"<br>✅ ₹150 Auto → Transport (22 Dec)<br>This month: ₹400 |
 | `180 tha`, as a reply to that message | ✏️ Fixed: ₹180 Auto → Transport (22 Dec)<br>This month: ₹430 |
 | `food pe kitna gaya?` | Food this month: ₹20, the month's top categories, and a button that opens the dashboard |
+| a tap on `📊 Ab tak ka kharcha` ("spending so far") | Everything logged today, today's total and the month's total |
 
 **In Telegram:** voice notes in Hindi and Hinglish, three expenses from one voice note, and a date spoken as "22 tarikh".
 

@@ -31,6 +31,7 @@ WhatsApp stays the goal; Telegram is a second way in, not a replacement. Either 
 6. Link previews are off: a preview would open the one-time dashboard link and use it up.
 7. "typing…" shows from the moment a message is accepted until just before the reply is sent (`sendChatAction`, repeated every 4 s, a minute at most). If it fails, the reply still goes out.
 8. Replies that save, fix or remove an expense, and answers to questions, carry an "📊 Open dashboard" button with a fresh login link. It replaces the "Dashboard (works once…)" line, which only WhatsApp gets.
+9. The help reply also puts a "📊 Ab tak ka kharcha" button below the message box, where it stays. Tapping it sends its text, which gets the status reply. Telegram allows one kind of button per message, so the other replies don't carry it.
 
 Setup: `python -m app.bot.telegram` once the app is online, and again if `BASE_URL` or the token changes.
 
@@ -38,6 +39,7 @@ Setup: `python -m app.bot.telegram` once the app is online, and again if `BASE_U
 
 | Input | Action |
 |---|---|
+| Text that is exactly `status` or `ab tak ka kharcha`, or a tap on the "📊 Ab tak ka kharcha" button | Status reply, no Gemini call: today's entries (newest first, at most 15), today's total, this month's total |
 | Text that is exactly a keyword (case-insensitive, trimmed): `spending`, `kharcha`, `total`, `dashboard` | Overview question, no Gemini call |
 | Text that is exactly `help`, `hi` or `hello` | Help reply, no Gemini call |
 | Any other text | Gemini, text mode |

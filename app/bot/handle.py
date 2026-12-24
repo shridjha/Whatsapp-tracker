@@ -14,8 +14,12 @@ HELP = """Hi! I keep track of what you spend.
 • Type it: uber 230, chai 20
 • Hinglish works: kal 450 ka grocery liya
 • Or send a voice note 🎙️
+Today and this month so far: type status
 Wrong? Reply to my message, like: 340 tha
 Ask anything: food pe kitna gaya? (or type: spending)"""
+STATUS_BUTTON = "📊 Ab tak ka kharcha"  # "spending up to now"; tapping it sends this text
+STATUS_WORDS = {"status", "ab tak ka kharcha", STATUS_BUTTON.lower()}
+STATUS_ENTRIES = 15  # today's entries shown, so a busy day stays readable
 HELP_WORDS = {"help", "hi", "hello", "/start"}  # Telegram sends /start when a chat is opened
 TRY_AGAIN = "Something went wrong, please try again."
 SAVED_UNCONFIRMED = "That was saved, but I couldn't confirm it. Type spending to check before sending it again."
@@ -35,7 +39,12 @@ def _channel(message: dict):
 
 def _reply(message: dict, body: str, dashboard_for: User | None = None) -> str:
     """Reply in the app and chat the message came from. On Telegram, dashboard_for adds a button that logs them in."""
-    button = {"dashboard": _login_link(dashboard_for)} if dashboard_for and _channel(message) is telegram else {}
+    button = {}
+    if _channel(message) is telegram:
+        if dashboard_for:
+            button = {"dashboard": _login_link(dashboard_for)}
+        elif body == HELP:  # the first thing a new chat gets, so the status button is there from the start
+            button = {"keyboard": STATUS_BUTTON}
     if TYPING in message:
         message[TYPING].set()  # before sending, so "typing…" can't come back after the answer
     return _channel(message).send_text(message.get("chat", message["from"]), body, reply_to=message["id"], **button)
@@ -73,6 +82,9 @@ def handle_message(user: User, message: dict) -> None:
     word = (text or "").strip().lower()
     if word in HELP_WORDS:
         _reply(message, HELP)
+        return
+    if word in STATUS_WORDS:
+        _status(user, message, today)
         return
     if word in KEYWORDS:
         _answer(user, message, None, categories, today)
@@ -214,6 +226,22 @@ def _period(name: str, today: date) -> tuple[date, date]:
     if name == "last_month":
         return rules.month_range(f"{today.replace(day=1) - timedelta(days=1):%Y-%m}")
     return rules.month_range(f"{today:%Y-%m}")
+
+
+def _status(user, message, today) -> None:
+    """Today's entries, newest first, with today's and this month's totals. No Gemini call."""
+    month = repo.list_expenses(user.id, f"{today:%Y-%m}")
+    entries = [e for e in month if e.spent_on == today]
+    lines = [f"📊 Today, {today.day} {today:%b}"]
+    if entries:
+        lines += [f"• {_line(e, today)}" for e in entries[:STATUS_ENTRIES]]
+        if len(entries) > STATUS_ENTRIES:
+            lines.append(f"…and {len(entries) - STATUS_ENTRIES} more")
+        lines.append(f"Today: {rules.format_inr(sum(e.amount_paise for e in entries))}")
+    else:
+        lines.append("Nothing logged today yet.")
+    lines.append(f"{today:%B} so far: {rules.format_inr(sum(e.amount_paise for e in month))}")
+    _reply(message, "\n".join(lines), dashboard_for=user)
 
 
 def _answer(user, message, query: gemini.Query | None, categories, today) -> None:

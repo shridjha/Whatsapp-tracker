@@ -1,4 +1,4 @@
-"""Telegram Bot API calls: the same two functions as whatsapp.py, plus "typing…" and a button. Tests replace them with fakes.
+"""Telegram Bot API calls: the same two functions as whatsapp.py, plus "typing…" and buttons. Tests replace them with fakes.
 
 `python -m app.bot.telegram` tells Telegram where to deliver messages; run it once per BASE_URL or token change.
 """
@@ -38,14 +38,20 @@ def message_id(chat: int, number: int) -> str:
     return f"tg.{env('TELEGRAM_TOKEN').split(':')[0]}.{chat}.{number}"
 
 
-def send_text(to: int, body: str, reply_to: str | None = None, dashboard: str | None = None) -> str:
-    """Send a text message; returns its id. reply_to quotes the user's message; dashboard is a link for a button."""
+def send_text(to: int, body: str, reply_to: str | None = None, dashboard: str | None = None, keyboard: str | None = None) -> str:
+    """Send a text message; returns its id. reply_to quotes the user's message.
+
+    dashboard is a link for a button under this message. keyboard is a button that stays below the message box
+    from now on, and sends its own text when tapped. Telegram allows one of the two per message.
+    """
     # No preview: Telegram would open the one-time login link to draw it, and use the link up.
     payload = {"chat_id": to, "text": body, "link_preview_options": {"is_disabled": True}}
     if reply_to:
         payload["reply_parameters"] = {"message_id": int(reply_to.split(".")[-1]), "allow_sending_without_reply": True}
     if dashboard:
         payload["reply_markup"] = {"inline_keyboard": [[{"text": "📊 Open dashboard", "url": dashboard}]]}
+    elif keyboard:
+        payload["reply_markup"] = {"keyboard": [[{"text": keyboard}]], "resize_keyboard": True, "is_persistent": True}
     return message_id(to, _call("sendMessage", payload)["message_id"])
 
 

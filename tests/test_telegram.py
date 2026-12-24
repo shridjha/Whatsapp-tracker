@@ -2,13 +2,14 @@
 import json
 import threading
 import time
+from datetime import date
 
 import httpx
 import pytest
 
 from app.bot import gemini as gemini_module
-from app.bot import telegram, whatsapp
-from app.core import repo
+from app.bot import handle, telegram, whatsapp
+from app.core import repo, rules
 from tests.conftest import BOT_ENV, OWNER, post_webhook, text_msg, wa_payload
 from tests.test_bot import understood
 
@@ -37,8 +38,8 @@ def tg(bot_env, monkeypatch):
 def tg_sent(monkeypatch):
     messages = []
 
-    def fake_send_text(to, body, reply_to=None, dashboard=None):
-        messages.append({"to": to, "body": body, "reply_to": reply_to, "dashboard": dashboard, "id": telegram.message_id(to, 900 + len(messages))})
+    def fake_send_text(to, body, reply_to=None, dashboard=None, keyboard=None):
+        messages.append({"to": to, "body": body, "reply_to": reply_to, "dashboard": dashboard, "keyboard": keyboard, "id": telegram.message_id(to, 900 + len(messages))})
         return messages[-1]["id"]
 
     monkeypatch.setattr(telegram, "send_text", fake_send_text)
@@ -219,6 +220,66 @@ def test_button_is_sent_as_an_inline_keyboard(tg, monkeypatch):
     telegram.send_text(ME, "help")
     assert seen[0]["reply_markup"] == {"inline_keyboard": [[{"text": "📊 Open dashboard", "url": "https://x.test/login?t=1"}]]}
     assert "reply_markup" not in seen[1]
+
+
+# --- the status button ---
+
+
+def spend(user, *items):
+    """(rupees, label, category, day) in the order they were logged."""
+    ids = {c.name: c.id for c in repo.list_categories(user.id)}
+    repo.add_expenses(user.id, [repo.NewExpense(ids[c], r * 100, label, day, "text") for r, label, c, day in items])
+
+
+@pytest.fixture
+def on_24_dec(monkeypatch):
+    today = date(2026, 12, 24)
+    monkeypatch.setattr(rules, "today_ist", lambda now=None: today)
+    return today
+
+
+@pytest.mark.parametrize("words", [handle.STATUS_BUTTON, "status", " Status ", "ab tak ka kharcha"])
+def test_status_shows_today_and_the_month(db, tg, gemini, tg_sent, on_24_dec, words):
+    user = repo.get_or_create_user(repo.owner_phone())
+    spend(user, (1000, "SIP", "Other", date(2026, 12, 22)), (500, "Shoes", "Shopping", date(2026, 11, 24)),
+          (30, "Rapido", "Transport", on_24_dec), (65, "Lunch", "Food", on_24_dec))
+    deliver(tg, update(text=words))
+    assert tg_sent[0]["body"] == (
+        "📊 Today, 24 Dec\n• ₹65 Lunch → Food\n• ₹30 Rapido → Transport\nToday: ₹95\nDecember so far: ₹1,095")
+    assert "/login?t=" in tg_sent[0]["dashboard"] and gemini.calls == []
+
+
+def test_status_with_nothing_today(db, tg, gemini, tg_sent, on_24_dec):
+    user = repo.get_or_create_user(repo.owner_phone())
+    spend(user, (1000, "SIP", "Other", date(2026, 12, 22)))
+    deliver(tg, update(text="status"))
+    assert tg_sent[0]["body"] == "📊 Today, 24 Dec\nNothing logged today yet.\nDecember so far: ₹1,000"
+
+
+@pytest.mark.parametrize("count, more", [(15, None), (19, "…and 4 more")])
+def test_status_on_a_busy_day_is_short_but_counts_everything(db, tg, gemini, tg_sent, on_24_dec, count, more):
+    user = repo.get_or_create_user(repo.owner_phone())
+    spend(user, *[(10, f"Chai {n}", "Food", on_24_dec) for n in range(1, count + 1)])
+    deliver(tg, update(text="status"))
+    lines = tg_sent[0]["body"].split("\n")
+    assert sum(line.startswith("•") for line in lines) == 15 and f"Chai {count} " in lines[1]
+    assert [line for line in lines if line.startswith("…")] == ([more] if more else [])
+    assert f"Today: ₹{count * 10}" in lines
+
+
+def test_status_button_comes_with_the_help_message_only(db, tg, gemini, tg_sent):
+    deliver(tg, update(1, text="hi"))
+    deliver(tg, update(2, text="status"))
+    gemini.answer = understood(("20", "Chai", "Food", None))
+    deliver(tg, update(3, text="chai 20"))
+    assert [m["keyboard"] for m in tg_sent] == [handle.STATUS_BUTTON, None, None]
+
+
+def test_status_button_is_sent_as_a_lasting_keyboard(tg, monkeypatch):
+    seen = []
+    fake_api(monkeypatch, lambda r: seen.append(json.loads(r.content)) or httpx.Response(200, json={"ok": True, "result": {"message_id": 1}}))
+    telegram.send_text(ME, "help", keyboard="Tap me")
+    assert seen[0]["reply_markup"] == {"keyboard": [[{"text": "Tap me"}]], "resize_keyboard": True, "is_persistent": True}
 
 
 # --- "typing…" ---
