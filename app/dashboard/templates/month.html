@@ -53,9 +53,11 @@
   <div class="k-stack" data-panel="days">
     <div class="k-card">
         <p class="small"><span class="amount">{{ top_paise | inr }}</span> <span class="k-muted">on {{ top_day.strftime("%-d %b") }}, the highest day</span></p>
-        <ol class="k-days" role="img" aria-label="Spending by day in {{ title }}; the list below has the amounts">
+        {% if cut_days %}<p class="small k-muted">A bar with a gap is cut short to fit.</p>{% endif %}
+        <ol class="k-days{% if cut_days %} has-cut{% endif %}" role="img" aria-label="Spending by day in {{ title }}; the list below has the amounts">
         {% for d, paise, height in columns %}
-          <li title="{{ d.strftime('%-d %b') }}: {{ paise | inr }}" style="height: {{ height }}%"{% if d == top_day %} class="top"{% endif %}></li>
+          <li title="{{ d.strftime('%-d %b') }}: {{ paise | inr }}" style="height: {{ height }}%"{% if d == top_day or d in cut_days %} class="{{ 'top' if d == top_day }}{{ ' cut' if d in cut_days }}"{% endif %}>
+            {%- if d in cut_amounts %}<span class="tiny{% if d.day > 15 %} left{% endif %}">{{ paise | inr }}</span>{% endif %}</li>
         {% endfor %}
         </ol>
         <div class="k-axis tiny" aria-hidden="true">

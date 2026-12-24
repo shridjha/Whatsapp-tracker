@@ -35,7 +35,7 @@ Month and Entries take `?month=YYYY-MM` (default: current IST month) and have pr
 - `?month=` outside 2000 up to this month, or malformed, shows this month.
 - Ring around the total: one slice per category, biggest first, with the category's icon where it fits; very small ones are drawn wide enough to see (decided 24 Dec; the bars below stay, because they compare better).
 - "By category" tab: ranked bars, largest first, each row with the category, amount and share %, linking to that category's entries.
-- "By day" tab: bar chart, one bar per day of the month; the list under it has only days with spending.
+- "By day" tab: bar chart, one bar per day of the month; the list under it has only days with spending. A huge day (like rent: at least 2.5 times the next one, at most three days, with three normal days left) has its bar cut short with a gap and its amount above it, so the other days can be read.
 - Recent entries: latest 10 of that month, linking to the entries page.
 - Charts are plain HTML, CSS and SVG drawn on the server (no chart library, no scripts, nothing from a CDN); every number is also in text, so they work with screen readers.
 

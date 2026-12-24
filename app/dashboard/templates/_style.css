@@ -127,6 +127,10 @@ a.k-row,.k-edit,.k-edit>summary{border-radius:inherit}a.k-row:hover,.k-edit>summ
 /* spending by day */
 .k-days{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:12px}
 .k-days li{flex:1;min-width:0;border-radius:4px;background:var(--soft)}.k-days li.top{background:var(--primary)}
+/* a huge day: its bar has a slanted gap near the top, and its amount above it */
+.k-days.has-cut{margin-top:32px}.k-days li.cut{position:relative}
+.k-days li.cut::after{content:"";position:absolute;left:-1px;right:-1px;top:20px;height:5px;background:var(--card);transform:skewY(-20deg)}
+.k-days li span{position:absolute;bottom:100%;left:0;padding-bottom:4px;white-space:nowrap}.k-days li span.left{left:auto;right:0}
 .k-axis{display:flex;gap:3px;padding-top:8px;color:var(--muted)}.k-axis span{flex:1;min-width:0;white-space:nowrap}
 
 /* forms: the label sits on the box's top edge; --on is the colour behind it */

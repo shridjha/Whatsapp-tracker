@@ -109,6 +109,34 @@ def _bar(value: int, largest: int) -> float:
     return max(round(value * 100 / largest, 1), 2.0)
 
 
+def huge_days(days: list[tuple[date, int]]) -> list[tuple[date, int]]:
+    """The days, biggest first, whose bars are cut short in the By day chart so the others can be read, like
+    the day rent is paid. At most three, the smallest at least 2.5 times the next day, with three normal days left.
+    """
+    ranked = sorted((day for day in days if day[1]), key=lambda day: -day[1])
+    cut = 0
+    for n in range(1, min(3, len(ranked) - 3) + 1):
+        if ranked[n - 1][1] >= 2.5 * ranked[n][1]:
+            cut = n
+    return ranked[:cut]
+
+
+def day_chart(days: list[tuple[date, int]]) -> dict:
+    """Bar heights for the By day chart. Cut bars fill the height; the biggest normal day then gets 70% of it."""
+    cut = huge_days(days)
+    cut_days = {d for d, _ in cut}
+    largest = max((paise for d, paise in days if d not in cut_days), default=0)
+    room = 0.7 if cut else 1
+    amounts = []  # cut days with their amount written above; one too close to a bigger one would overlap it
+    for d, _ in cut:
+        if all(abs((d - other).days) >= 12 for other in amounts):
+            amounts.append(d)
+    return {
+        "columns": [(d, paise, 100.0 if d in cut_days else round(_bar(paise, largest) * room, 1)) for d, paise in days],
+        "cut_days": cut_days, "cut_amounts": amounts,
+    }
+
+
 def ring(categories: list[repo.CategoryTotal]) -> list[tuple[repo.CategoryTotal, str, tuple[float, float] | None]]:
     """The month's ring: one SVG path per category, clockwise from the top, biggest first (as they come).
 
@@ -189,7 +217,7 @@ def month_view(user_id: int, month: str, today: date) -> dict:
         # (total, share %, bar width % of the largest)
         "ring": ring(summary.categories),
         "categories": [(t, _percent(t.paise, summary.total), _bar(t.paise, top_category)) for t in summary.categories],
-        "columns": [(d, paise, _bar(paise, top_paise)) for d, paise in summary.days],
+        **day_chart(summary.days),
         "top_day": top_day, "top_paise": top_paise,
         "looks": {t.category_id: t for t in summary.categories},
         "recent": repo.list_expenses(user_id, month)[:10],

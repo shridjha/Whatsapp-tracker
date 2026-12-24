@@ -140,6 +140,7 @@ import re  # noqa: E402
 from datetime import date, timedelta  # noqa: E402
 
 from app.core import rules  # noqa: E402
+from app.dashboard.routes import day_chart, huge_days  # noqa: E402
 
 
 def months_back(n: int, today: date | None = None) -> tuple[date, date]:
@@ -308,6 +309,42 @@ def test_chart_tiny_day_still_visible(db, web):
     add(user, ("Rent", 50000, first, "a"), ("Food", 10, last, "b"))
     html = web.get(f"/?month={first:%Y-%m}").text
     assert f'<li title="{last:%-d %b}: ₹10" style="height: 2.0%"' in html
+
+
+def test_chart_huge_day_is_cut_short_with_its_amount(db, web):
+    user = login(web)
+    first, last = months_back(1)
+    add(user, ("Rent", 12000, first, "rent"),
+        *[("Food", rupees, first + timedelta(days=n), "x") for n, rupees in enumerate((800, 400, 200), 3)])
+    html = web.get(f"/?month={first:%Y-%m}").text
+    heights = dict(re.findall(r'<li title="[^:]+: (₹[\d,]+)" style="height: ([\d.]+)%"', html))
+    assert heights == {"₹12,000": "100.0", "₹800": "70.0", "₹400": "35.0", "₹200": "17.5", "₹0": "0.0"}
+    assert html.count('class="top cut"') == 1 and '<span class="tiny">₹12,000</span></li>' in html
+    assert "cut short" in html
+
+
+@pytest.mark.parametrize("rupees, cut", [
+    ([], []),
+    ([12000], []),
+    ([12000, 800, 400], []),  # too few normal days left to compare
+    ([800, 12000, 400, 200], [12000]),
+    ([2000, 800, 400, 200], [2000]),  # exactly 2.5 times
+    ([1999, 800, 400, 200], []),
+    ([12000, 9000, 800, 400, 200], [12000, 9000]),  # two alike, both far above the rest
+    ([12000, 11000, 10000, 9000, 800, 400, 200], []),  # four: that is a normal day by now
+])
+def test_chart_which_days_are_cut(rupees, cut):
+    days = [(date(2026, 11, n), r * 100) for n, r in enumerate(rupees, 1)] + [(date(2026, 11, 30), 0)]
+    assert [paise // 100 for _, paise in huge_days(days)] == cut
+
+
+def test_chart_amounts_of_close_cut_days_do_not_overlap():
+    def amounts(second_day):
+        days = [(date(2026, 11, 1), 12000), (date(2026, 11, second_day), 9000)]
+        return day_chart(days + [(date(2026, 11, n), 100) for n in (20, 21, 22)])["cut_amounts"]
+
+    assert amounts(12) == [date(2026, 11, 1)]
+    assert amounts(13) == [date(2026, 11, 1), date(2026, 11, 13)]
 
 
 def test_chart_page_has_no_scripts_and_charts_are_labelled(db, web):
