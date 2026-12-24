@@ -20,7 +20,7 @@ def pytest_configure(config):
 class _SharedConnection:
     """One connection for the whole run: `with` commits or rolls back but never closes.
 
-    Opening a connection to Supabase costs 1-2 s; the app opens one per transaction.
+    The app's own connection pool has its own test in test_core.py.
     """
 
     def __init__(self, conn: psycopg.Connection):
@@ -54,7 +54,7 @@ def _schema():
 
     real_connect = db.connect
     try:
-        conn = real_connect()
+        conn = psycopg.connect(TEST_URL, prepare_threshold=None)
     except psycopg.OperationalError as e:
         # Exit without a traceback: psycopg's frames show the parsed URL, password included.
         pytest.exit(

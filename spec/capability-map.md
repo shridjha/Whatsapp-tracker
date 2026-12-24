@@ -28,7 +28,7 @@ The sections below apply to every module. Module specs only add to them.
 - Postgres (Supabase free tier), plain SQL with `psycopg` 3. No ORM.
 - Gemini via `google-genai`, one call per message for both transcription and understanding. Model name is config.
 - WhatsApp Cloud API (official Meta API) and Telegram Bot API, both over `httpx`.
-- Dashboard: Jinja2 templates rendered on the server; charts are plain HTML and CSS. No frontend build, no scripts.
+- Dashboard: Jinja2 templates rendered on the server; charts are plain HTML and CSS. No frontend build; one tiny inline script, for tap feedback.
 
 Dependencies (the complete list; adding one needs approval):
 `fastapi`, `uvicorn`, `psycopg[binary]`, `jinja2`, `python-multipart`, `itsdangerous`, `httpx`, `google-genai`, `pydantic`, `pytest`, pinned to exact versions in `requirements.txt` (upgrade on purpose, then run the tests).

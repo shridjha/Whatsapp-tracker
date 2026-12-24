@@ -22,7 +22,8 @@ Covers PRD: user stories 6–8; F7–F10; Privacy requirements.
 - One stylesheet, `templates/_style.css`: colour variables and text sizes first, then one block per component. Dark colours follow the phone's own setting until the light/dark button (top of Categories) is used; `POST /theme` keeps that choice in a `theme` cookie for a year, in that browser only.
 - One green for everything; red only for errors and delete. Categories have no colour of their own (decided 24 Dec): the ring uses eight greens by size, the biggest category standing out most, so a category's green can change from month to month. The live database still has a `categories.color` column from an earlier design; nothing reads it.
 - Every category has a line icon: the one saved in `categories.icon`, else a guess from the words in its name (English, Hinglish, Hindi), else its first letter. Drawings and words are in `app/dashboard/icons.py`. Other is always three dots.
-- Fonts (Google Sans Flex, Noto Sans Devanagari for Hindi) are served from `/static`, never from another site.
+- Fonts (Google Sans Flex, Noto Sans Devanagari for Hindi) are served from `/static`, never from another site, and kept by the browser for a year: a changed font needs a new file name.
+- A tap shows at once: a pressed colour instead of the browser's blue box and, when it opens a page, a thin line at the top until the page comes. `_tap.js` (inline, the only script) does this; every page works without it. No page transitions, preloading or animation library: the owner's phone is a budget one.
 - Colour is never the only sign: names, amounts and icons are always next to it.
 
 ## Pages
@@ -37,7 +38,7 @@ Month and Entries take `?month=YYYY-MM` (default: current IST month) and have pr
 - "By category" tab: ranked bars, largest first, each row with the category, amount and share %, linking to that category's entries.
 - "By day" tab: bar chart, one bar per day of the month; the list under it has only days with spending. A huge day (like rent: at least 2.5 times the next one, at most three days, with three normal days left) has its bar cut short with a gap and its amount above it, so the other days can be read.
 - Recent entries: latest 10 of that month, linking to the entries page.
-- Charts are plain HTML, CSS and SVG drawn on the server (no chart library, no scripts, nothing from a CDN); every number is also in text, so they work with screen readers.
+- Charts are plain HTML, CSS and SVG drawn on the server (no chart library, nothing from a CDN); every number is also in text, so they work with screen readers.
 
 ### `GET /entries` — Entries (F9, story 8)
 

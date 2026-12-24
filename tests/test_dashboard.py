@@ -279,7 +279,7 @@ def test_month_other_users_data_never_shown(db, web):
     assert "Mine" in page and "NotMine" not in page and "₹999" not in page
 
 
-# --- month view: charts (plain HTML/CSS, no scripts) ---
+# --- month view: charts (plain HTML/CSS) ---
 
 
 def test_chart_category_bars_scaled_to_largest(db, web):
@@ -347,11 +347,11 @@ def test_chart_amounts_of_close_cut_days_do_not_overlap():
     assert amounts(13) == [date(2026, 11, 1), date(2026, 11, 13)]
 
 
-def test_chart_page_has_no_scripts_and_charts_are_labelled(db, web):
+def test_chart_page_has_only_the_tap_script_and_charts_are_labelled(db, web):
     user = login(web)
     add(user, ("Food", 20, rules.today_ist(), "chai"))
     html = web.get("/").text
-    assert "<script" not in html
+    assert re.findall(r"<script[^>]*>", html) == ["<script>"] and "k-going" in html  # nothing loaded from elsewhere
     assert 'role="img" aria-label="Spending by day' in html
 
 
@@ -832,7 +832,7 @@ def test_categories_tricky_names_are_escaped(db, web):
     nasty = """Bob's "x" </script><b>"""
     repo.add_category(user.id, nasty)
     html = web.get("/categories").text
-    assert "<b>" not in html and "</script>" not in html
+    assert "<b>" not in html and html.count("</script>") == 1  # the page's own
     cid = cat_id(user, nasty)
     start = html.index(f'action="/categories/{cid}/delete"')
     attr = html[start:html.index(">", start)]
@@ -845,3 +845,8 @@ def test_entries_odd_category_filter_shows_everything(db, web, odd):
     add(user, ("Food", 20, rules.today_ist(), "Chai"))
     r = web.get(f"/entries?category={odd}")
     assert r.status_code == 200 and "Chai" in text(r.text)
+
+
+def test_fonts_are_kept_by_the_browser(web):
+    r = web.get("/static/google-sans-flex-latin.woff2")
+    assert r.status_code == 200 and r.headers["cache-control"] == "public, max-age=31536000, immutable"

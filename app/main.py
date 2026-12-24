@@ -40,10 +40,19 @@ async def lifespan(app: FastAPI):
     yield
 
 
+class Fonts(StaticFiles):
+    """Kept by the browser for a year without asking again. Give a changed font a new file name."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(webhook.router)
 app.include_router(dashboard.router)
-app.mount("/static", StaticFiles(directory=Path(__file__).parent / "dashboard" / "static"))  # fonts only: no login
+app.mount("/static", Fonts(directory=Path(__file__).parent / "dashboard" / "static"))  # fonts only: no login
 
 
 @app.get("/health")

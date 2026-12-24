@@ -38,6 +38,7 @@
 .tiny{font-size:13px;line-height:16px;font-weight:500}
 
 *{box-sizing:border-box}
+html{-webkit-tap-highlight-color:transparent} /* the browser's blue box; "pressed" below replaces it */
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:16px;line-height:24px;-webkit-font-smoothing:antialiased}
 h1,h2,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
 a{color:inherit;text-decoration:none}button,input{font:inherit;color:inherit}
@@ -59,6 +60,21 @@ a{color:inherit;text-decoration:none}button,input{font:inherit;color:inherit}
 .k-round:hover{background:var(--bar)}.k-round[aria-disabled=true]{background:none;opacity:.38;cursor:default}
 .k-theme [value=light]{display:none}
 .k-add{width:56px;height:56px;flex:none;display:grid;place-items:center;border-radius:18px;background:var(--primary);color:var(--on-primary)}
+
+/* pressed: at once, no fade. .k-tapped (see _tap.js) keeps it until the next page is there */
+.k-btn:is(:active,.k-tapped),.k-add:is(:active,.k-tapped){background:color-mix(in srgb,var(--primary) 75%,var(--on-primary))}
+.k-btn.secondary:is(:active,.k-tapped){background:color-mix(in srgb,var(--soft) 80%,var(--on-soft))}
+.k-btn.danger:is(:active,.k-tapped){background:color-mix(in srgb,var(--danger) 20%,transparent)}
+.k-round:not([aria-disabled=true]):is(:active,.k-tapped),.k-chip:is(:active,.k-tapped),.k-nav a:is(:active,.k-tapped) span{background:var(--strong);color:var(--on-strong)}
+.k-nav ul:has(.k-tapped) a:not(.k-tapped) span{background:none;color:inherit}
+a.k-row:is(:active,.k-tapped),.k-edit>summary:active{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.k-seg label:active,.k-pick :is(label,button):active{opacity:.7}
+.k-link:is(:active,.k-tapped){text-decoration:underline}
+
+/* a page is on its way: a thin line at the top. Only transform moves, which is light work for a slow phone */
+html::before{content:"";position:fixed;z-index:2;inset:0 0 auto;height:4px;background:var(--primary);transform:scaleX(0);transform-origin:0 0}
+html.k-going::before{transform:scaleX(.92);transition:transform 6s cubic-bezier(.1,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){html.k-going::before{transition:none}}
 
 /* page: one column; the padding keeps its end clear of the navigation bar */
 .k-page{max-width:720px;margin:0 auto;padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}

@@ -533,3 +533,22 @@ def test_totals_are_ints_and_format_with_paise(db):
     assert type(total) is int and type(summary.total) is int and type(summary.categories[0].paise) is int
     assert type(summary.days[0][1]) is int
     assert rules.format_inr(total) == rules.format_inr(summary.total) == "₹150.50"
+
+
+# --- connection pool ---
+
+
+def test_pool_reuses_a_connection_and_replaces_a_dropped_one(db):
+    from app.core.db import pool, transaction
+
+    pool.open(wait=True)  # else the first request may open a second connection while the first is on its way
+
+    def server_side_id():
+        with pool.connection() as conn:
+            return conn.info.backend_pid
+
+    first = server_side_id()
+    assert server_side_id() == first
+    with transaction() as cur:  # the tests' own connection: Supabase or the network drops the pool's one
+        cur.execute("select pg_terminate_backend(%s)", (first,))
+    assert server_side_id() != first
